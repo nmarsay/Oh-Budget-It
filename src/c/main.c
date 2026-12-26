@@ -16,7 +16,7 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 typedef struct { int32_t time; int32_t pence; int32_t cat; } Spend;
 
 // Text sizes for the watch's Text Size setting. The amount itself stays the same.
-// The category list (row and heights) copies the watch's own app menu.
+// The category list has the row heights of the watch's own app menu.
 typedef struct { const char *key; int height; } Font;
 typedef struct { Font title, hint, row, done; int selected_height, row_height; } TextSizes;
 static const TextSizes TEXT_SMALL = {
@@ -27,11 +27,21 @@ static const TextSizes TEXT_MEDIUM = {
   .title = {FONT_KEY_GOTHIC_24_BOLD, 24}, .hint = {FONT_KEY_GOTHIC_18, 18},
   .row = {FONT_KEY_GOTHIC_24_BOLD, 24}, .done = {FONT_KEY_GOTHIC_28_BOLD, 28},
   .selected_height = 55, .row_height = 45};
+// The watch has this font for its own big titles, but the SDK doesn't list it.
+// Software without it would give a tiny font, so usable_font() checks for that.
+#define FONT_KEY_BIG_ROW "RESOURCE_ID_GOTHIC_36_BOLD"
 static const TextSizes TEXT_LARGE = {
   .title = {FONT_KEY_GOTHIC_28_BOLD, 28}, .hint = {FONT_KEY_GOTHIC_24, 24},
-  .row = {FONT_KEY_GOTHIC_28_BOLD, 28}, .done = {FONT_KEY_BITHAM_30_BLACK, 30},
+  .row = {FONT_KEY_BIG_ROW, 36}, .done = {FONT_KEY_BITHAM_42_BOLD, 42},
   .selected_height = 66, .row_height = 56};
 static const TextSizes *s_sizes;
+static Font s_row_font;
+
+static Font usable_font(Font font, Font spare) {
+  GSize size = graphics_text_layout_get_content_size("A", fonts_get_system_font(font.key),
+      GRect(0, 0, 100, 100), GTextOverflowModeWordWrap, GTextAlignmentLeft);
+  return size.h < font.height ? spare : font;
+}
 
 // The Round 2 reports its Small, Medium and Large settings one step up
 static const TextSizes *sizes_for(PreferredContentSize size) {
@@ -161,17 +171,16 @@ static int curve_inset(int radius, int from_middle) {
   return x;
 }
 
-// Left-aligned along the curve of the screen, like the watch's own menu. The
-// selected category is black and the rest are grey, instead of a highlight bar.
+// Left-aligned along the curve of the screen, like the watch's own menu. There is no
+// highlight bar: the selected category is always the one in the middle.
 static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
   GSize size = layer_get_bounds(cell).size;
   int radius = size.w / 2;
   int row_middle = layer_convert_point_to_screen(cell, GPoint(0, size.h / 2)).y;
   int x = ROW_INDENT + curve_inset(radius, abs(row_middle - radius));
-  bool selected = menu_layer_is_index_selected(s_menu, i);
-  graphics_context_set_text_color(g, selected ? GColorBlack : GColorDarkGray);
-  graphics_draw_text(g, CATS[i->row], fonts_get_system_font(s_sizes->row.key),
-                     GRect(x, text_top(size.h / 2, s_sizes->row), size.w - x, size.h),
+  graphics_context_set_text_color(g, GColorBlack);
+  graphics_draw_text(g, CATS[i->row], fonts_get_system_font(s_row_font.key),
+                     GRect(x, text_top(size.h / 2, s_row_font), size.w - x, size.h),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 static void pick(MenuLayer *m, MenuIndex *i, void *c) {
@@ -236,6 +245,7 @@ static void done_load(Window *w) {
 
 int main(void) {
   s_sizes = sizes_for(preferred_content_size());
+  s_row_font = usable_font(s_sizes->row, s_sizes->title);
   s_amount_win = window_create();
   s_cat_win = window_create();
   s_done_win = window_create();

@@ -26,7 +26,7 @@ The animations are modelled on [Timer+](https://github.com/YclepticStudios/pebbl
 
 ## Text size
 
-Everything except the amount follows the watch's setting in Settings > Display > Text Size. The category list uses the same text and row sizes as the watch's app menu. The sizes are in the `TEXT_SMALL`, `TEXT_MEDIUM` and `TEXT_LARGE` lists in `src/c/main.c`.
+Everything except the amount follows the watch's setting in Settings > Display > Text Size. The category list uses the same row sizes as the watch's app menu, and the same text size except on Larger, where it is one step bigger. The sizes are in the `TEXT_SMALL`, `TEXT_MEDIUM` and `TEXT_LARGE` lists in `src/c/main.c`.
 
 ## Building
 
