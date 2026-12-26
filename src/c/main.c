@@ -7,6 +7,7 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 #define NUM_CATS ((int)ARRAY_LENGTH(CATS))
 
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
+#define MAX_POUNDS 99999
 #define KEY_COUNT 1
 #define KEY_FIRST 10
 
@@ -66,7 +67,7 @@ static void change(ClickRecognizerRef rec, int dir) {
   else {
     s_pounds += dir * step;
     if (s_pounds < 0) s_pounds = 0;
-    if (s_pounds > 9999) s_pounds = 9999;
+    if (s_pounds > MAX_POUNDS) s_pounds = MAX_POUNDS;
   }
   show_amount();
   if (!click_recognizer_is_repeating(rec)) amount_view_bounce(dir);

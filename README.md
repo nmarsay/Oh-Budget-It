@@ -18,7 +18,7 @@ Edit the `CATS` list at the top of `src/c/main.c`.
 
 ## The ring
 
-The ring fills as the amount goes up. It is green up to 1 pound, yellow up to 10, then changes colour every 10 pounds. To change the colours, edit the `BANDS` list at the top of `src/c/amount_view.c`.
+The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. From 10,000 pounds it stays full. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`.
 
 The animations are modelled on [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips.
 

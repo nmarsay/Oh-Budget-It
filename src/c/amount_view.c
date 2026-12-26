@@ -2,19 +2,17 @@
 // (https://github.com/YclepticStudios/pebble-timer-plus).
 #include "amount_view.h"
 
-// Ring colours, in order. The first is for 0-1 pound, the second for 1-10, then
-// one for every 10 pounds after that. They repeat after the last one.
-typedef struct { uint8_t ring, text; } Band;
+// Ring colours. Each band runs from the end of the one before it (in pence), and
+// the ring goes from empty to full across it. Past the last band it stays full.
+typedef struct { int end; uint8_t ring, text; } Band;
 static const Band BANDS[] = {
-  {GColorGreenARGB8, GColorBlackARGB8},
-  {GColorYellowARGB8, GColorBlackARGB8},
-  {GColorOrangeARGB8, GColorBlackARGB8},
-  {GColorRedARGB8, GColorWhiteARGB8},
-  {GColorMagentaARGB8, GColorWhiteARGB8},
-  {GColorPurpleARGB8, GColorWhiteARGB8},
-  {GColorBlueARGB8, GColorWhiteARGB8},
-  {GColorCyanARGB8, GColorBlackARGB8},
+  {100, GColorBlueARGB8, GColorWhiteARGB8},             // under 1 pound
+  {1000, GColorGreenARGB8, GColorBlackARGB8},           // 1 to 10
+  {10000, GColorChromeYellowARGB8, GColorBlackARGB8},   // 10 to 100 (amber)
+  {100000, GColorRedARGB8, GColorWhiteARGB8},           // 100 to 1,000
+  {1000000, GColorBlackARGB8, GColorWhiteARGB8},        // 1,000 to 10,000
 };
+#define NUM_BANDS ((int)ARRAY_LENGTH(BANDS))
 
 #define RING_WIDTH 28
 #define TEXT_MAX_WIDTH 184    // widest amount that fits inside the ring
@@ -119,17 +117,14 @@ static int measure(void) {
 }
 
 // Which colour an amount belongs to, and how far round the ring it reaches.
-// An amount exactly on a boundary shows as a full ring.
+// An amount exactly on a boundary starts the next colour with an empty ring.
 static int ring_for(int amount, int *angle) {
-  int band, low, high;
-  if (amount <= 100) { band = 0; low = 0; high = 100; }
-  else if (amount <= 1000) { band = 1; low = 100; high = 1000; }
-  else {
-    band = 2 + (amount - 1001) / 1000;
-    low = (band - 1) * 1000;
-    high = low + 1000;
-  }
-  *angle = TRIG_MAX_ANGLE * (amount - low) / (high - low);
+  int band = 0;
+  while (band < NUM_BANDS - 1 && amount >= BANDS[band].end) band++;
+  int low = band ? BANDS[band - 1].end : 0;
+  int high = BANDS[band].end;
+  if (amount > high) amount = high;
+  *angle = (int64_t)TRIG_MAX_ANGLE * (amount - low) / (high - low);
   return band;
 }
 
@@ -172,7 +167,7 @@ void amount_view_bounce(int dir) {
 static void draw(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
   int mid = bounds.size.h / 2;
-  const Band *band = &BANDS[s_band % ARRAY_LENGTH(BANDS)];
+  const Band *band = &BANDS[s_band];
   GColor ring = (GColor){.argb = band->ring};
 
   graphics_context_set_fill_color(ctx, GColorLightGray);
