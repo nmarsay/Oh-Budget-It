@@ -3,7 +3,7 @@
 #include "amount_view.h"
 
 // Ring colours. Each band runs from the end of the one before it (in pence), and
-// the ring goes from empty to full across it. Past the last band it stays full.
+// the ring goes from empty to full across it.
 typedef struct { int end; uint8_t ring, text; } Band;
 static const Band BANDS[] = {
   {100, GColorBlueARGB8, GColorWhiteARGB8},             // under 1 pound

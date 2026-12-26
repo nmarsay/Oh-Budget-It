@@ -7,7 +7,7 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 #define NUM_CATS ((int)ARRAY_LENGTH(CATS))
 
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
-#define MAX_POUNDS 99999
+#define MAX_POUNDS 9999
 #define HOLD_FAST_MS 2000     // how long to hold a button before it speeds up
 #define KEY_COUNT 1
 #define KEY_FIRST 10
@@ -67,8 +67,7 @@ static int hold_speed(void) {
   if (s_editing_pence) return 40;
   if (s_pounds < 100) return 36;      // 10 to 100 in 2.5 seconds
   if (s_pounds < 1000) return 180;    // 100 to 1,000 in 5 seconds
-  if (s_pounds < 10000) return 900;   // 1,000 to 10,000 in 10 seconds
-  return 4500;                        // 10,000 to the limit in 20 seconds
+  return 900;                         // 1,000 to the limit in 10 seconds
 }
 
 // How much to add for this press: one at a time, until the button has been held
