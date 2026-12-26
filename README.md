@@ -1,2 +1,27 @@
-# Oh-Budget-It
-A manual budgeting app for the pebel watch
+# Oh Budget It
+
+A manual budgeting app for the Pebble Round 2 (`gabbro`). Record an amount and a category on the watch; the phone keeps the history.
+
+## Using it
+
+1. Set the pounds with Up/Down, then press Select.
+2. Set the pence, then press Select.
+3. Pick a category. The spend is saved and sent to the phone.
+
+If the phone isn't connected, the watch holds up to 30 spends and sends them the next time the app is opened with the phone connected.
+
+To see your total and copy your spends as CSV, open the app's settings in the Pebble phone app. The history is stored only on the phone, so removing the app may erase it.
+
+## Changing the categories
+
+Edit the `CATS` list at the top of `src/c/main.c`.
+
+## Building
+
+The Pebble SDK doesn't run directly on Windows, so use [CloudPebble](https://cloudpebble.repebble.com): import this repository from GitHub, then choose **Build & Run**.
+
+## Versions
+
+- `main` always holds a version that builds. Make each change on its own branch and merge it when it works.
+- Version numbers are `major.minor.patch`: patch for fixes, minor for new features, major for big changes.
+- For each release, update `version` in `package.json` and `CHANGELOG.md`, then tag the commit, for example `v1.1.0`.
