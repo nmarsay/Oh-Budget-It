@@ -16,20 +16,21 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 typedef struct { int32_t time; int32_t pence; int32_t cat; } Spend;
 
 // Text sizes for the watch's Text Size setting. The amount itself stays the same.
+// The category list (row and heights) copies the watch's own app menu.
 typedef struct { const char *key; int height; } Font;
-typedef struct { Font title, hint, selected, row, done; int row_height; uint8_t row_color; } TextSizes;
+typedef struct { Font title, hint, row, done; int selected_height, row_height; } TextSizes;
 static const TextSizes TEXT_SMALL = {
   .title = {FONT_KEY_GOTHIC_18_BOLD, 18}, .hint = {FONT_KEY_GOTHIC_14, 14},
-  .selected = {FONT_KEY_GOTHIC_24_BOLD, 24}, .row = {FONT_KEY_GOTHIC_18_BOLD, 18},
-  .done = {FONT_KEY_GOTHIC_18_BOLD, 18}, .row_height = 38, .row_color = GColorDarkGrayARGB8};
+  .row = {FONT_KEY_GOTHIC_18_BOLD, 18}, .done = {FONT_KEY_GOTHIC_24_BOLD, 24},
+  .selected_height = 52, .row_height = 38};
 static const TextSizes TEXT_MEDIUM = {
   .title = {FONT_KEY_GOTHIC_24_BOLD, 24}, .hint = {FONT_KEY_GOTHIC_18, 18},
-  .selected = {FONT_KEY_GOTHIC_28_BOLD, 28}, .row = {FONT_KEY_GOTHIC_24_BOLD, 24},
-  .done = {FONT_KEY_GOTHIC_24_BOLD, 24}, .row_height = 46, .row_color = GColorDarkGrayARGB8};
+  .row = {FONT_KEY_GOTHIC_24_BOLD, 24}, .done = {FONT_KEY_GOTHIC_28_BOLD, 28},
+  .selected_height = 55, .row_height = 45};
 static const TextSizes TEXT_LARGE = {
   .title = {FONT_KEY_GOTHIC_28_BOLD, 28}, .hint = {FONT_KEY_GOTHIC_24, 24},
-  .selected = {FONT_KEY_GOTHIC_28_BOLD, 28}, .row = {FONT_KEY_GOTHIC_28, 28},
-  .done = {FONT_KEY_GOTHIC_28_BOLD, 28}, .row_height = 54, .row_color = GColorBlackARGB8};
+  .row = {FONT_KEY_GOTHIC_28_BOLD, 28}, .done = {FONT_KEY_BITHAM_30_BLACK, 30},
+  .selected_height = 66, .row_height = 56};
 static const TextSizes *s_sizes;
 
 // The Round 2 reports its Small, Medium and Large settings one step up
@@ -49,6 +50,7 @@ static int s_pounds, s_pence;
 static bool s_editing_pence, s_sending;
 static AppTimer *s_exit_timer;
 static char s_done_buf[64];
+static Font s_done_font;
 
 static int queue_count(void) { return persist_read_int(KEY_COUNT); }
 
@@ -147,7 +149,9 @@ static void clicks(void *ctx) {
 }
 
 static uint16_t rows(MenuLayer *m, uint16_t s, void *c) { return NUM_CATS; }
-static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) { return s_sizes->row_height; }
+static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) {
+  return menu_layer_is_index_selected(m, i) ? s_sizes->selected_height : s_sizes->row_height;
+}
 
 // How far in from the left the round screen starts, at a distance from its middle
 static int curve_inset(int radius, int from_middle) {
@@ -158,19 +162,16 @@ static int curve_inset(int radius, int from_middle) {
 }
 
 // Left-aligned along the curve of the screen, like the watch's own menu. The
-// selected category is shown by its size and colour instead of a highlight bar.
+// selected category is black and the rest are grey, instead of a highlight bar.
 static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
-  bool selected = menu_layer_get_selected_index(s_menu).row == i->row;
-  GRect menu = layer_get_bounds(menu_layer_get_layer(s_menu));
-  int scroll = scroll_layer_get_content_offset(menu_layer_get_scroll_layer(s_menu)).y;
-  int height = s_sizes->row_height;
-  int row_middle = i->row * height + height / 2 + scroll;
-  int x = ROW_INDENT + curve_inset(menu.size.w / 2, abs(row_middle - menu.size.h / 2));
-  graphics_context_set_text_color(g, selected ? GColorBlack
-                                               : (GColor){.argb = s_sizes->row_color});
-  Font font = selected ? s_sizes->selected : s_sizes->row;
-  graphics_draw_text(g, CATS[i->row], fonts_get_system_font(font.key),
-                     GRect(x, text_top(height / 2, font), menu.size.w - x, height),
+  GSize size = layer_get_bounds(cell).size;
+  int radius = size.w / 2;
+  int row_middle = layer_convert_point_to_screen(cell, GPoint(0, size.h / 2)).y;
+  int x = ROW_INDENT + curve_inset(radius, abs(row_middle - radius));
+  bool selected = menu_layer_is_index_selected(s_menu, i);
+  graphics_context_set_text_color(g, selected ? GColorBlack : GColorDarkGray);
+  graphics_draw_text(g, CATS[i->row], fonts_get_system_font(s_sizes->row.key),
+                     GRect(x, text_top(size.h / 2, s_sizes->row), size.w - x, size.h),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 static void pick(MenuLayer *m, MenuIndex *i, void *c) {
@@ -183,6 +184,7 @@ static void pick(MenuLayer *m, MenuIndex *i, void *c) {
   }
   if (ok) snprintf(s_done_buf, sizeof(s_done_buf), "Saved\n£%d.%02d\n%s", s_pounds, s_pence, CATS[i->row]);
   else snprintf(s_done_buf, sizeof(s_done_buf), "NOT saved\nWatch is full.\nOpen phone app");
+  s_done_font = ok ? s_sizes->done : s_sizes->title;  // the longer message needs the room
   // Push first: the system closes an app whose window stack is empty
   window_stack_push(s_done_win, true);
   window_stack_remove(s_cat_win, false);
@@ -212,7 +214,11 @@ static void amount_load(Window *w) {
 }
 static void cat_load(Window *w) {
   Layer *root = window_get_root_layer(w);
-  s_menu = menu_layer_create(layer_get_bounds(root));
+  // Only as tall as the rows that fit whole, like the watch's own menu
+  GRect frame = layer_get_bounds(root);
+  int spare = frame.size.h - s_sizes->selected_height;
+  int margin = spare % (2 * s_sizes->row_height) / 2;
+  s_menu = menu_layer_create(grect_inset(frame, GEdgeInsets(margin, 0)));
   menu_layer_set_callbacks(s_menu, NULL, (MenuLayerCallbacks){
     .get_num_rows = rows, .get_cell_height = row_height, .draw_row = draw_row,
     .select_click = pick});
@@ -224,7 +230,7 @@ static void done_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   // Three lines, with the second in the middle of the screen
   int mid = layer_get_bounds(root).size.h / 2;
-  s_done = label(root, mid - s_sizes->done.height, 3, s_sizes->done);
+  s_done = label(root, mid - s_done_font.height, 3, s_done_font);
   text_layer_set_text(s_done, s_done_buf);
 }
 
