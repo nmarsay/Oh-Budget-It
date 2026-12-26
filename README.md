@@ -24,6 +24,10 @@ The ring fills as the amount goes up, then empties and changes colour at 1, 10, 
 
 The animations are modelled on [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips.
 
+## Text size
+
+Everything except the amount follows the watch's setting in Settings > Notifications > Text Size. The sizes are in the `TEXT_SMALL`, `TEXT_MEDIUM` and `TEXT_LARGE` lists in `src/c/main.c`.
+
 ## Building
 
 The Pebble SDK doesn't run directly on Windows, so use [CloudPebble](https://cloudpebble.repebble.com): import this repository from GitHub, then choose **Build & Run**.

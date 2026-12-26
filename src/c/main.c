@@ -9,12 +9,38 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
 #define MAX_POUNDS 9999
 #define HOLD_FAST_MS 2000     // how long to hold a button before it speeds up
-#define ROW_HEIGHT 46         // category list
-#define ROW_INDENT 26
+#define ROW_INDENT 26         // category list
 #define KEY_COUNT 1
 #define KEY_FIRST 10
 
 typedef struct { int32_t time; int32_t pence; int32_t cat; } Spend;
+
+// Text sizes for the watch's Text Size setting. The amount itself stays the same.
+typedef struct { const char *key; int height; } Font;
+typedef struct { Font title, hint, selected, row, done; int row_height; uint8_t row_color; } TextSizes;
+static const TextSizes TEXT_SMALL = {
+  .title = {FONT_KEY_GOTHIC_18_BOLD, 18}, .hint = {FONT_KEY_GOTHIC_14, 14},
+  .selected = {FONT_KEY_GOTHIC_24_BOLD, 24}, .row = {FONT_KEY_GOTHIC_18_BOLD, 18},
+  .done = {FONT_KEY_GOTHIC_18_BOLD, 18}, .row_height = 38, .row_color = GColorDarkGrayARGB8};
+static const TextSizes TEXT_MEDIUM = {
+  .title = {FONT_KEY_GOTHIC_24_BOLD, 24}, .hint = {FONT_KEY_GOTHIC_18, 18},
+  .selected = {FONT_KEY_GOTHIC_28_BOLD, 28}, .row = {FONT_KEY_GOTHIC_24_BOLD, 24},
+  .done = {FONT_KEY_GOTHIC_24_BOLD, 24}, .row_height = 46, .row_color = GColorDarkGrayARGB8};
+static const TextSizes TEXT_LARGE = {
+  .title = {FONT_KEY_GOTHIC_28_BOLD, 28}, .hint = {FONT_KEY_GOTHIC_24, 24},
+  .selected = {FONT_KEY_GOTHIC_28_BOLD, 28}, .row = {FONT_KEY_GOTHIC_28, 28},
+  .done = {FONT_KEY_GOTHIC_28_BOLD, 28}, .row_height = 54, .row_color = GColorBlackARGB8};
+static const TextSizes *s_sizes;
+
+// The Round 2 reports its Small, Medium and Large settings one step up
+static const TextSizes *sizes_for(PreferredContentSize size) {
+  if (size >= PreferredContentSizeExtraLarge) return &TEXT_LARGE;
+  if (size == PreferredContentSizeLarge) return &TEXT_MEDIUM;
+  return &TEXT_SMALL;
+}
+
+// Where to put a line of text so its letters are centred on a point
+static int text_top(int middle, Font font) { return middle - font.height * 16 / 25; }
 
 static Window *s_amount_win, *s_cat_win, *s_done_win;
 static TextLayer *s_title, *s_hint, *s_done;
@@ -121,7 +147,7 @@ static void clicks(void *ctx) {
 }
 
 static uint16_t rows(MenuLayer *m, uint16_t s, void *c) { return NUM_CATS; }
-static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) { return ROW_HEIGHT; }
+static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) { return s_sizes->row_height; }
 
 // How far in from the left the round screen starts, at a distance from its middle
 static int curve_inset(int radius, int from_middle) {
@@ -137,13 +163,14 @@ static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
   bool selected = menu_layer_get_selected_index(s_menu).row == i->row;
   GRect menu = layer_get_bounds(menu_layer_get_layer(s_menu));
   int scroll = scroll_layer_get_content_offset(menu_layer_get_scroll_layer(s_menu)).y;
-  int row_middle = i->row * ROW_HEIGHT + ROW_HEIGHT / 2 + scroll;
+  int height = s_sizes->row_height;
+  int row_middle = i->row * height + height / 2 + scroll;
   int x = ROW_INDENT + curve_inset(menu.size.w / 2, abs(row_middle - menu.size.h / 2));
-  graphics_context_set_text_color(g, selected ? GColorBlack : GColorDarkGray);
-  graphics_draw_text(g, CATS[i->row],
-                     fonts_get_system_font(selected ? FONT_KEY_GOTHIC_28_BOLD
-                                                    : FONT_KEY_GOTHIC_24_BOLD),
-                     GRect(x, selected ? 5 : 8, menu.size.w - x, ROW_HEIGHT),
+  graphics_context_set_text_color(g, selected ? GColorBlack
+                                               : (GColor){.argb = s_sizes->row_color});
+  Font font = selected ? s_sizes->selected : s_sizes->row;
+  graphics_draw_text(g, CATS[i->row], fonts_get_system_font(font.key),
+                     GRect(x, text_top(height / 2, font), menu.size.w - x, height),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 static void pick(MenuLayer *m, MenuIndex *i, void *c) {
@@ -164,11 +191,13 @@ static void pick(MenuLayer *m, MenuIndex *i, void *c) {
   send_next();
 }
 
-static TextLayer *label(Layer *root, int y, int h, const char *font) {
-  TextLayer *t = text_layer_create(GRect(0, y, layer_get_bounds(root).size.w, h));
+// Centred text, with its first line's letters centred on a height
+static TextLayer *label(Layer *root, int middle, int lines, Font font) {
+  TextLayer *t = text_layer_create(GRect(0, text_top(middle, font), layer_get_bounds(root).size.w,
+                                         lines * font.height + font.height / 2));
   text_layer_set_text_alignment(t, GTextAlignmentCenter);
   text_layer_set_background_color(t, GColorClear);
-  text_layer_set_font(t, fonts_get_system_font(font));
+  text_layer_set_font(t, fonts_get_system_font(font.key));
   layer_add_child(root, text_layer_get_layer(t));
   return t;
 }
@@ -177,8 +206,8 @@ static void amount_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   int mid = layer_get_bounds(root).size.h / 2;
   layer_add_child(root, amount_view_create(layer_get_bounds(root)));
-  s_title = label(root, mid - 74, 30, FONT_KEY_GOTHIC_24_BOLD);
-  s_hint = label(root, mid + 40, 26, FONT_KEY_GOTHIC_18);
+  s_title = label(root, mid - 59, 1, s_sizes->title);
+  s_hint = label(root, mid + 51, 1, s_sizes->hint);
   show_amount();
 }
 static void cat_load(Window *w) {
@@ -193,11 +222,14 @@ static void cat_load(Window *w) {
 }
 static void done_load(Window *w) {
   Layer *root = window_get_root_layer(w);
-  s_done = label(root, layer_get_bounds(root).size.h / 2 - 48, 100, FONT_KEY_GOTHIC_28_BOLD);
+  // Three lines, with the second in the middle of the screen
+  int mid = layer_get_bounds(root).size.h / 2;
+  s_done = label(root, mid - s_sizes->done.height, 3, s_sizes->done);
   text_layer_set_text(s_done, s_done_buf);
 }
 
 int main(void) {
+  s_sizes = sizes_for(preferred_content_size());
   s_amount_win = window_create();
   s_cat_win = window_create();
   s_done_win = window_create();
