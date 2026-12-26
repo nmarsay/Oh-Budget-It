@@ -9,6 +9,8 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
 #define MAX_POUNDS 9999
 #define HOLD_FAST_MS 2000     // how long to hold a button before it speeds up
+#define ROW_HEIGHT 46         // category list
+#define ROW_INDENT 26
 #define KEY_COUNT 1
 #define KEY_FIRST 10
 
@@ -119,8 +121,30 @@ static void clicks(void *ctx) {
 }
 
 static uint16_t rows(MenuLayer *m, uint16_t s, void *c) { return NUM_CATS; }
+static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) { return ROW_HEIGHT; }
+
+// How far in from the left the round screen starts, at a distance from its middle
+static int curve_inset(int radius, int from_middle) {
+  int x = 0;
+  while (x < radius &&
+         (radius - x) * (radius - x) + from_middle * from_middle > radius * radius) x++;
+  return x;
+}
+
+// Left-aligned along the curve of the screen, like the watch's own menu. The
+// selected category is shown by its size and colour instead of a highlight bar.
 static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
-  menu_cell_basic_draw(g, cell, CATS[i->row], NULL, NULL);
+  bool selected = menu_layer_get_selected_index(s_menu).row == i->row;
+  GRect menu = layer_get_bounds(menu_layer_get_layer(s_menu));
+  int scroll = scroll_layer_get_content_offset(menu_layer_get_scroll_layer(s_menu)).y;
+  int row_middle = i->row * ROW_HEIGHT + ROW_HEIGHT / 2 + scroll;
+  int x = ROW_INDENT + curve_inset(menu.size.w / 2, abs(row_middle - menu.size.h / 2));
+  graphics_context_set_text_color(g, selected ? GColorBlack : GColorDarkGray);
+  graphics_draw_text(g, CATS[i->row],
+                     fonts_get_system_font(selected ? FONT_KEY_GOTHIC_28_BOLD
+                                                    : FONT_KEY_GOTHIC_24_BOLD),
+                     GRect(x, selected ? 5 : 8, menu.size.w - x, ROW_HEIGHT),
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 static void pick(MenuLayer *m, MenuIndex *i, void *c) {
   int n = queue_count();
@@ -161,7 +185,9 @@ static void cat_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   s_menu = menu_layer_create(layer_get_bounds(root));
   menu_layer_set_callbacks(s_menu, NULL, (MenuLayerCallbacks){
-    .get_num_rows = rows, .draw_row = draw_row, .select_click = pick});
+    .get_num_rows = rows, .get_cell_height = row_height, .draw_row = draw_row,
+    .select_click = pick});
+  menu_layer_set_highlight_colors(s_menu, GColorWhite, GColorBlack);
   menu_layer_set_click_config_onto_window(s_menu, w);
   layer_add_child(root, menu_layer_get_layer(s_menu));
 }
