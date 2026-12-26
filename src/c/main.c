@@ -1,4 +1,5 @@
 #include <pebble.h>
+#include "amount_view.h"
 
 // Edit these to change the categories
 static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
@@ -12,12 +13,12 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 typedef struct { int32_t time; int32_t pence; int32_t cat; } Spend;
 
 static Window *s_amount_win, *s_cat_win, *s_done_win;
-static TextLayer *s_title, *s_value, *s_hint, *s_done;
+static TextLayer *s_title, *s_hint, *s_done;
 static MenuLayer *s_menu;
 static int s_pounds, s_pence;
 static bool s_editing_pence, s_sending;
 static AppTimer *s_exit_timer;
-static char s_value_buf[20], s_done_buf[64];
+static char s_done_buf[64];
 
 static int queue_count(void) { return persist_read_int(KEY_COUNT); }
 
@@ -54,8 +55,7 @@ static void received(DictionaryIterator *it, void *ctx) {
 }
 
 static void show_amount(void) {
-  snprintf(s_value_buf, sizeof(s_value_buf), "£%d.%02d", s_pounds, s_pence);
-  text_layer_set_text(s_value, s_value_buf);
+  amount_view_set(s_pounds, s_pence, s_editing_pence);
   text_layer_set_text(s_title, s_editing_pence ? "Pence" : "Pounds");
   text_layer_set_text(s_hint, s_editing_pence ? "Select: category" : "Select: pence");
 }
@@ -69,6 +69,7 @@ static void change(ClickRecognizerRef rec, int dir) {
     if (s_pounds > 9999) s_pounds = 9999;
   }
   show_amount();
+  if (!click_recognizer_is_repeating(rec)) amount_view_bounce(dir);
 }
 static void up(ClickRecognizerRef r, void *c) { change(r, 1); }
 static void down(ClickRecognizerRef r, void *c) { change(r, -1); }
@@ -112,6 +113,7 @@ static void pick(MenuLayer *m, MenuIndex *i, void *c) {
 static TextLayer *label(Layer *root, int y, int h, const char *font) {
   TextLayer *t = text_layer_create(GRect(0, y, layer_get_bounds(root).size.w, h));
   text_layer_set_text_alignment(t, GTextAlignmentCenter);
+  text_layer_set_background_color(t, GColorClear);
   text_layer_set_font(t, fonts_get_system_font(font));
   layer_add_child(root, text_layer_get_layer(t));
   return t;
@@ -120,8 +122,8 @@ static TextLayer *label(Layer *root, int y, int h, const char *font) {
 static void amount_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   int mid = layer_get_bounds(root).size.h / 2;
-  s_title = label(root, mid - 70, 30, FONT_KEY_GOTHIC_24_BOLD);
-  s_value = label(root, mid - 28, 50, FONT_KEY_BITHAM_42_BOLD);
+  layer_add_child(root, amount_view_create(layer_get_bounds(root)));
+  s_title = label(root, mid - 74, 30, FONT_KEY_GOTHIC_24_BOLD);
   s_hint = label(root, mid + 40, 26, FONT_KEY_GOTHIC_18);
   show_amount();
 }

@@ -1,0 +1,206 @@
+// The animations are modelled on Timer+ by Eric Phillips
+// (https://github.com/YclepticStudios/pebble-timer-plus).
+#include "amount_view.h"
+
+// Ring colours, in order. The first is for 0-1 pound, the second for 1-10, then
+// one for every 10 pounds after that. They repeat after the last one.
+typedef struct { uint8_t ring, text; } Band;
+static const Band BANDS[] = {
+  {GColorGreenARGB8, GColorBlackARGB8},
+  {GColorYellowARGB8, GColorBlackARGB8},
+  {GColorOrangeARGB8, GColorBlackARGB8},
+  {GColorRedARGB8, GColorWhiteARGB8},
+  {GColorMagentaARGB8, GColorWhiteARGB8},
+  {GColorPurpleARGB8, GColorWhiteARGB8},
+  {GColorBlueARGB8, GColorWhiteARGB8},
+  {GColorCyanARGB8, GColorBlackARGB8},
+};
+
+#define RING_WIDTH 28
+#define TEXT_MAX_WIDTH 184    // widest amount that fits inside the ring
+#define BOX_PAD 4
+#define BOX_HALF_HEIGHT 24
+#define BOUNCE_HEIGHT 12
+
+#define FRAME_MS 33
+#define RING_MS 250
+#define SLIDE_MS 150
+#define BOUNCE_OUT_MS 70
+#define BOUNCE_BACK_MS 140
+#define BOX_DELAY_MS 70       // the box follows the number, which looks like stretching
+
+typedef struct { int from, to, now; int64_t start; int ms; } Tween;
+
+enum { POUNDS, DOT, PENCE, NUM_PARTS };
+
+static Layer *s_layer;
+static AppTimer *s_timer;
+static char s_text[NUM_PARTS][12];
+static int s_width[NUM_PARTS];
+static Tween s_x[NUM_PARTS], s_box_x, s_box_w, s_ring;
+static int s_active = POUNDS, s_band, s_bounce_dir;
+static int64_t s_bounce_start;
+static bool s_big_font = true, s_ready;
+
+static int64_t now_ms(void) {
+  time_t s;
+  uint16_t ms;
+  time_ms(&s, &ms);
+  return (int64_t)s * 1000 + ms;
+}
+
+static int ease_out(int distance, int elapsed, int ms) {
+  return distance * sin_lookup(TRIG_MAX_ANGLE / 4 * elapsed / ms) / TRIG_MAX_RATIO;
+}
+
+static void tween_to(Tween *t, int to, int ms) {
+  if (t->to == to) return;
+  t->from = t->now;
+  t->to = to;
+  t->ms = ms;
+  t->start = now_ms();
+}
+
+static void tween_jump(Tween *t, int value) { t->from = t->to = t->now = value; }
+
+// Returns true while still moving
+static bool tween_step(Tween *t, int64_t now) {
+  if (t->now == t->to) return false;
+  int64_t elapsed = now - t->start;
+  if (elapsed < 0 || elapsed >= t->ms) { t->now = t->to; return false; }
+  // The ring angle is too large to multiply in 32 bits, so scale it down first
+  int distance = t->to - t->from;
+  int scale = abs(distance) > 16384 ? 16 : 1;
+  t->now = t->from + ease_out(distance / scale, elapsed, t->ms) * scale;
+  return true;
+}
+
+// Height of the bounce at a moment: quickly out, then slowly back
+static int bounce_at(int64_t elapsed) {
+  if (elapsed <= 0 || elapsed >= BOUNCE_OUT_MS + BOUNCE_BACK_MS) return 0;
+  if (elapsed < BOUNCE_OUT_MS) return ease_out(BOUNCE_HEIGHT, elapsed, BOUNCE_OUT_MS);
+  return BOUNCE_HEIGHT - ease_out(BOUNCE_HEIGHT, elapsed - BOUNCE_OUT_MS, BOUNCE_BACK_MS);
+}
+
+static bool bouncing(int64_t now) {
+  int64_t elapsed = now - s_bounce_start;
+  return s_bounce_dir && elapsed >= 0 &&
+         elapsed < BOX_DELAY_MS + BOUNCE_OUT_MS + BOUNCE_BACK_MS;
+}
+
+static void frame(void *data) {
+  s_timer = NULL;
+  int64_t now = now_ms();
+  bool moving = bouncing(now);
+  for (int i = 0; i < NUM_PARTS; i++) moving |= tween_step(&s_x[i], now);
+  moving |= tween_step(&s_box_x, now);
+  moving |= tween_step(&s_box_w, now);
+  moving |= tween_step(&s_ring, now);
+  layer_mark_dirty(s_layer);
+  if (moving) s_timer = app_timer_register(FRAME_MS, frame, NULL);
+}
+
+static void animate(void) {
+  if (!s_timer) s_timer = app_timer_register(1, frame, NULL);
+}
+
+static GFont font(void) {
+  return fonts_get_system_font(s_big_font ? FONT_KEY_BITHAM_42_BOLD : FONT_KEY_BITHAM_30_BLACK);
+}
+
+static int measure(void) {
+  int total = 0;
+  for (int i = 0; i < NUM_PARTS; i++) {
+    s_width[i] = graphics_text_layout_get_content_size(
+        s_text[i], font(), GRect(0, 0, 300, 60), GTextOverflowModeFill, GTextAlignmentLeft).w;
+    total += s_width[i];
+  }
+  return total;
+}
+
+// Which colour an amount belongs to, and how far round the ring it reaches.
+// An amount exactly on a boundary shows as a full ring.
+static int ring_for(int amount, int *angle) {
+  int band, low, high;
+  if (amount <= 100) { band = 0; low = 0; high = 100; }
+  else if (amount <= 1000) { band = 1; low = 100; high = 1000; }
+  else {
+    band = 2 + (amount - 1001) / 1000;
+    low = (band - 1) * 1000;
+    high = low + 1000;
+  }
+  *angle = TRIG_MAX_ANGLE * (amount - low) / (high - low);
+  return band;
+}
+
+void amount_view_set(int pounds, int pence, bool editing_pence) {
+  snprintf(s_text[POUNDS], sizeof(s_text[POUNDS]), "£%d", pounds);
+  snprintf(s_text[DOT], sizeof(s_text[DOT]), ".");
+  snprintf(s_text[PENCE], sizeof(s_text[PENCE]), "%02d", pence);
+  s_active = editing_pence ? PENCE : POUNDS;
+
+  s_big_font = true;
+  int total = measure();
+  if (total > TEXT_MAX_WIDTH) { s_big_font = false; total = measure(); }
+
+  int x = (layer_get_bounds(s_layer).size.w - total) / 2;
+  for (int i = 0; i < NUM_PARTS; i++) {
+    if (s_ready) tween_to(&s_x[i], x, SLIDE_MS); else tween_jump(&s_x[i], x);
+    if (i == s_active) {
+      int box_x = x - BOX_PAD, box_w = s_width[i] + 2 * BOX_PAD;
+      if (s_ready) { tween_to(&s_box_x, box_x, SLIDE_MS); tween_to(&s_box_w, box_w, SLIDE_MS); }
+      else { tween_jump(&s_box_x, box_x); tween_jump(&s_box_w, box_w); }
+    }
+    x += s_width[i];
+  }
+
+  int angle;
+  int band = ring_for(pounds * 100 + pence, &angle);
+  if (band != s_band) tween_jump(&s_ring, band > s_band ? 0 : TRIG_MAX_ANGLE);
+  s_band = band;
+  tween_to(&s_ring, angle, RING_MS);
+  s_ready = true;
+  animate();
+}
+
+void amount_view_bounce(int dir) {
+  s_bounce_dir = dir;
+  s_bounce_start = now_ms();
+  animate();
+}
+
+static void draw(Layer *layer, GContext *ctx) {
+  GRect bounds = layer_get_bounds(layer);
+  int mid = bounds.size.h / 2;
+  const Band *band = &BANDS[s_band % ARRAY_LENGTH(BANDS)];
+  GColor ring = (GColor){.argb = band->ring};
+
+  graphics_context_set_fill_color(ctx, GColorLightGray);
+  graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_WIDTH, 0, TRIG_MAX_ANGLE);
+  graphics_context_set_fill_color(ctx, ring);
+  if (s_ring.now > 0) {
+    graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_WIDTH, 0, s_ring.now);
+  }
+
+  int64_t elapsed = now_ms() - s_bounce_start;
+  int stretch = s_bounce_dir ? bounce_at(elapsed - BOX_DELAY_MS) : 0;
+  GRect box = GRect(s_box_x.now, mid - BOX_HALF_HEIGHT, s_box_w.now, 2 * BOX_HALF_HEIGHT + stretch);
+  if (s_bounce_dir > 0) box.origin.y -= stretch;
+  graphics_fill_rect(ctx, box, 4, GCornersAll);
+
+  int text_y = mid - (s_big_font ? 28 : 20);
+  for (int i = 0; i < NUM_PARTS; i++) {
+    int y = text_y;
+    if (i == s_active && s_bounce_dir) y -= (s_bounce_dir > 0 ? 1 : -1) * bounce_at(elapsed);
+    graphics_context_set_text_color(
+        ctx, i == s_active ? (GColor){.argb = band->text} : GColorBlack);
+    graphics_draw_text(ctx, s_text[i], font(), GRect(s_x[i].now, y, s_width[i] + 4, 50),
+                       GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  }
+}
+
+Layer *amount_view_create(GRect frame_rect) {
+  s_layer = layer_create(frame_rect);
+  layer_set_update_proc(s_layer, draw);
+  return s_layer;
+}

@@ -16,6 +16,12 @@ To see your total and copy your spends as CSV, open the app's settings in the Pe
 
 Edit the `CATS` list at the top of `src/c/main.c`.
 
+## The ring
+
+The ring fills as the amount goes up. It is green up to 1 pound, yellow up to 10, then changes colour every 10 pounds. To change the colours, edit the `BANDS` list at the top of `src/c/amount_view.c`.
+
+The animations are modelled on [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips.
+
 ## Building
 
 The Pebble SDK doesn't run directly on Windows, so use [CloudPebble](https://cloudpebble.repebble.com): import this repository from GitHub, then choose **Build & Run**.
