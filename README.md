@@ -8,6 +8,8 @@ A manual budgeting app for the Pebble Round 2 (`gabbro`). Record an amount and a
 2. Set the pence, then press Select.
 3. Pick a category. The spend is saved and sent to the phone.
 
+Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and goes faster for bigger amounts. The speeds are in `hold_speed` in `src/c/main.c`.
+
 If the phone isn't connected, the watch holds up to 30 spends and sends them the next time the app is opened with the phone connected.
 
 To see your total and copy your spends as CSV, open the app's settings in the Pebble phone app. The history is stored only on the phone, so removing the app may erase it.

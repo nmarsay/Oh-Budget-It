@@ -40,7 +40,7 @@ static int s_active = POUNDS, s_band, s_bounce_dir;
 static int64_t s_bounce_start;
 static bool s_big_font = true, s_ready;
 
-static int64_t now_ms(void) {
+int64_t now_ms(void) {
   time_t s;
   uint16_t ms;
   time_ms(&s, &ms);

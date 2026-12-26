@@ -8,6 +8,7 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
 #define MAX_POUNDS 99999
+#define HOLD_FAST_MS 2000     // how long to hold a button before it speeds up
 #define KEY_COUNT 1
 #define KEY_FIRST 10
 
@@ -61,9 +62,38 @@ static void show_amount(void) {
   text_layer_set_text(s_hint, s_editing_pence ? "Select: category" : "Select: pence");
 }
 
+// How fast a held button counts, per second. Bigger amounts go faster.
+static int hold_speed(void) {
+  if (s_editing_pence) return 40;
+  if (s_pounds < 100) return 36;      // 10 to 100 in 2.5 seconds
+  if (s_pounds < 1000) return 180;    // 100 to 1,000 in 5 seconds
+  if (s_pounds < 10000) return 900;   // 1,000 to 10,000 in 10 seconds
+  return 4500;                        // 10,000 to the limit in 20 seconds
+}
+
+// How much to add for this press: one at a time, until the button has been held
+// long enough. After that it goes by the clock, so late button events don't slow it.
+static int step_size(ClickRecognizerRef rec) {
+  static int64_t s_start, s_last;
+  static int s_part;                  // thousandths left over from the last step
+  int64_t now = now_ms();
+  int elapsed = now - s_last;
+  s_last = now;
+  if (!click_recognizer_is_repeating(rec)) {
+    s_start = now;
+    s_part = 0;
+    return 1;
+  }
+  if (now - s_start < HOLD_FAST_MS) return 1;
+  if (elapsed > 0) s_part += elapsed * hold_speed();
+  int step = s_part / 1000;
+  s_part %= 1000;
+  return step;
+}
+
 static void change(ClickRecognizerRef rec, int dir) {
-  int step = click_number_of_clicks_counted(rec) > 8 ? 5 : 1;
-  if (s_editing_pence) s_pence = (s_pence + dir * step + 100) % 100;
+  int step = step_size(rec);
+  if (s_editing_pence) s_pence = (s_pence + dir * (step % 100) + 100) % 100;
   else {
     s_pounds += dir * step;
     if (s_pounds < 0) s_pounds = 0;

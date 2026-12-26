@@ -11,3 +11,6 @@ void amount_view_set(int pounds, int pence, bool editing_pence);
 
 // Bounce the highlighted number up (dir > 0) or down (dir < 0).
 void amount_view_bounce(int dir);
+
+// The time in milliseconds, for timing animations and button holds.
+int64_t now_ms(void);

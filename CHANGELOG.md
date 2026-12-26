@@ -4,6 +4,7 @@
 
 - A coloured ring around the amount fills as it goes up, and starts again in a new colour at 1, 10, 100 and 1,000 pounds.
 - Amounts can go up to 99,999 pounds (was 9,999).
+- Hold a button to speed up: after 2 seconds it counts faster, and faster still for bigger amounts.
 - The number bounces and the highlight box slides, in the style of Timer+.
 
 ## 1.0.0
