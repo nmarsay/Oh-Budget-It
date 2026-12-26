@@ -171,14 +171,14 @@ static int curve_inset(int radius, int from_middle) {
   return x;
 }
 
-// Left-aligned along the curve of the screen, like the watch's own menu. There is no
-// highlight bar: the selected category is always the one in the middle.
+// Left-aligned along the curve of the screen, like the watch's own menu.
 static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
   GSize size = layer_get_bounds(cell).size;
   int radius = size.w / 2;
   int row_middle = layer_convert_point_to_screen(cell, GPoint(0, size.h / 2)).y;
   int x = ROW_INDENT + curve_inset(radius, abs(row_middle - radius));
-  graphics_context_set_text_color(g, GColorBlack);
+  graphics_context_set_text_color(
+      g, menu_cell_layer_is_highlighted(cell) ? amount_view_text_color() : GColorBlack);
   graphics_draw_text(g, CATS[i->row], fonts_get_system_font(s_row_font.key),
                      GRect(x, text_top(size.h / 2, s_row_font), size.w - x, size.h),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
@@ -227,11 +227,13 @@ static void cat_load(Window *w) {
   GRect frame = layer_get_bounds(root);
   int spare = frame.size.h - s_sizes->selected_height;
   int margin = spare % (2 * s_sizes->row_height) / 2;
+  if (s_menu) menu_layer_destroy(s_menu);  // left from an earlier visit
   s_menu = menu_layer_create(grect_inset(frame, GEdgeInsets(margin, 0)));
   menu_layer_set_callbacks(s_menu, NULL, (MenuLayerCallbacks){
     .get_num_rows = rows, .get_cell_height = row_height, .draw_row = draw_row,
     .select_click = pick});
-  menu_layer_set_highlight_colors(s_menu, GColorWhite, GColorBlack);
+  // The highlight bar matches the ring around the amount
+  menu_layer_set_highlight_colors(s_menu, amount_view_ring_color(), amount_view_text_color());
   menu_layer_set_click_config_onto_window(s_menu, w);
   layer_add_child(root, menu_layer_get_layer(s_menu));
 }

@@ -20,7 +20,7 @@ Edit the `CATS` list at the top of `src/c/main.c`.
 
 ## The ring
 
-The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. The most you can enter is 9,999.99. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`.
+The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. The highlight bar in the category list is the same colour. The most you can enter is 9,999.99. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`.
 
 The animations are modelled on [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips.
 

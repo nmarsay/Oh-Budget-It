@@ -164,15 +164,16 @@ void amount_view_bounce(int dir) {
   animate();
 }
 
+GColor amount_view_ring_color(void) { return (GColor){.argb = BANDS[s_band].ring}; }
+GColor amount_view_text_color(void) { return (GColor){.argb = BANDS[s_band].text}; }
+
 static void draw(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
   int mid = bounds.size.h / 2;
-  const Band *band = &BANDS[s_band];
-  GColor ring = (GColor){.argb = band->ring};
 
   graphics_context_set_fill_color(ctx, GColorLightGray);
   graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_WIDTH, 0, TRIG_MAX_ANGLE);
-  graphics_context_set_fill_color(ctx, ring);
+  graphics_context_set_fill_color(ctx, amount_view_ring_color());
   if (s_ring.now > 0) {
     graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_WIDTH, 0, s_ring.now);
   }
@@ -188,7 +189,7 @@ static void draw(Layer *layer, GContext *ctx) {
     int y = text_y;
     if (i == s_active && s_bounce_dir) y -= (s_bounce_dir > 0 ? 1 : -1) * bounce_at(elapsed);
     graphics_context_set_text_color(
-        ctx, i == s_active ? (GColor){.argb = band->text} : GColorBlack);
+        ctx, i == s_active ? amount_view_text_color() : GColorBlack);
     graphics_draw_text(ctx, s_text[i], font(), GRect(s_x[i].now, y, s_width[i] + 4, 50),
                        GTextOverflowModeFill, GTextAlignmentLeft, NULL);
   }

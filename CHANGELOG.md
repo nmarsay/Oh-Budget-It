@@ -4,7 +4,7 @@
 
 - A coloured ring around the amount fills as it goes up, and starts again in a new colour at 1, 10, 100 and 1,000 pounds.
 - Hold a button to speed up: after 2 seconds it counts faster, and faster still for bigger amounts.
-- The category list lines up on the left, like the watch's own menu, with no highlight bar. The selected category is the one in the middle.
+- The category list lines up on the left, like the watch's own menu. Its highlight bar is the colour of the ring.
 - Text follows the watch's Text Size setting, except the amount itself. On Larger, the category list and Saved screen use extra-big text.
 - The number bounces and the highlight box slides, in the style of Timer+.
 
