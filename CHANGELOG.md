@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- The app's name on the watch is now Oh Budget It!
+
 ## 1.1.0
 
 - A coloured ring around the amount fills as it goes up, and starts again in a new colour at 1, 10, 100 and 1,000 pounds.
