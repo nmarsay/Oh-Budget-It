@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The app has its own icon in the watch's app menu.
+
 ## 1.1.1
 
 - The app's name on the watch is now Oh Budget It!
