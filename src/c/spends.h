@@ -10,13 +10,17 @@
 
 // New fields go at the end, so spends stored by older versions still load.
 // The history holds several of these in one key, so it would need a new key.
-// In the queue, a split of 0 means undo: the phone removes the spend saved at that time.
+// In the queue, a negative split means undo: the phone removes the spend saved at that time.
+// Version 1.8.1 and earlier used 0.
 typedef struct { int32_t time; int32_t pence; char cat[NAME_SIZE]; int32_t split; } Spend;
 typedef struct { Spend spend; char answers[NUM_ANSWERS][ANSWER_SIZE]; } QueuedSpend;
 
+// Your share in pence, to the nearest penny
+int spend_share(const Spend *s);
+
 int queue_count(void);
 bool queue_add(const QueuedSpend *q);  // false if there is no room
-void queue_first(QueuedSpend *q);      // the one that has waited longest
+void queue_read(int i, QueuedSpend *q);  // 0 is the one that has waited longest
 void queue_remove_first(void);
 
 bool history_exists(void);

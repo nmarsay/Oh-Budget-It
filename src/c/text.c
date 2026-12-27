@@ -114,6 +114,26 @@ TextLayer *text_three_lines(Layer *root, const char *text, Font *font) {
   return t;
 }
 
+static void draw_line(GContext *ctx, GPoint middle, int radius, int down, const char *text,
+                      Font font) {
+  int half = radius - curve_inset(radius, abs(down) + font.height / 2);
+  graphics_draw_text(ctx, text, fonts_get_system_font(font.key),
+                     GRect(middle.x - half, text_top(middle.y + down, font), 2 * half,
+                           font.height * 3 / 2),
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+}
+void text_draw_lines(GContext *ctx, GPoint middle, int radius, const char *name,
+                     const char *second, const char *third) {
+  Font font = fit_bold(g_sizes->title, second, (Space){.radius = radius});
+  font = fit_bold(font, third, (Space){.radius = radius, .from_middle = font.height * 6 / 5});
+  int gap = font.height * 6 / 5;
+  Font name_font = fit_bold(font, name, (Space){.radius = radius, .from_middle = gap});
+  graphics_context_set_text_color(ctx, GColorBlack);
+  draw_line(ctx, middle, radius, -gap, name, name_font);
+  draw_line(ctx, middle, radius, 0, second, font);
+  draw_line(ctx, middle, radius, gap, third, font);
+}
+
 // A line of small text below the middle
 TextLayer *text_hint_line(Layer *root, int from_middle, const char *text) {
   GSize size = layer_get_bounds(root).size;

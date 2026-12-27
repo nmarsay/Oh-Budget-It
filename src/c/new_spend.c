@@ -11,7 +11,7 @@ void new_spend_save(void) {
     return;
   }
   history_add(s);
-  int share = (s->pence + s->split / 2) / s->split;  // to the nearest penny
+  int share = spend_share(s);
   char text[DONE_TEXT_SIZE];
   snprintf(text, sizeof(text), "%s\n£%d.%02d\n%s", s->split > 1 ? "Your share" : "Saved",
            share / 100, share % 100, s->cat);

@@ -1,6 +1,8 @@
 #include "spends.h"
 #include "storage_keys.h"
 
+int spend_share(const Spend *s) { return (s->pence + s->split / 2) / s->split; }
+
 #define MAX_QUEUE 30
 #define MAX_HISTORY 7         // one key holds up to 256 bytes
 
@@ -23,10 +25,10 @@ bool queue_add(const QueuedSpend *q) {
   set_queue(queue_start(), n + 1);
   return true;
 }
-void queue_first(QueuedSpend *q) {
+void queue_read(int i, QueuedSpend *q) {
   // Spends queued by version 1.4.0 have no split
   *q = (QueuedSpend){.spend = {.split = 1}};
-  persist_read_data(queue_key(0), q, sizeof(*q));
+  persist_read_data(queue_key(i), q, sizeof(*q));
 }
 void queue_remove_first(void) {
   int n = queue_count(), key = queue_key(0);

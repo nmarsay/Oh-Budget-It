@@ -1,5 +1,7 @@
 #include "phone.h"
+#include "budget.h"
 #include "done_screen.h"
+#include "graph_screen.h"
 #include "menus.h"
 #include "settings.h"
 #include "spends.h"
@@ -10,10 +12,10 @@ static bool s_sending;
 void phone_send_next(void) {
   if (s_sending || queue_count() == 0) return;
   QueuedSpend q;
-  queue_first(&q);
+  queue_read(0, &q);
   DictionaryIterator *it;
   if (app_message_outbox_begin(&it) != APP_MSG_OK) return;
-  if (q.spend.split == 0) {
+  if (q.spend.split <= 0) {
     dict_write_int32(it, MESSAGE_KEY_Undo, q.spend.time);
   } else {
     dict_write_int32(it, MESSAGE_KEY_Time, q.spend.time);
@@ -27,7 +29,10 @@ void phone_send_next(void) {
 }
 static void sent(DictionaryIterator *it, void *ctx) {
   s_sending = false;
+  QueuedSpend q;
+  queue_read(0, &q);
   queue_remove_first();
+  budget_add(&q.spend);
   if (queue_count() > 0) phone_send_next();
   else done_screen_all_sent();
 }
@@ -58,6 +63,9 @@ static void received(DictionaryIterator *it, void *ctx) {
     strncpy(s.cat, cat->value->cstring, NAME_SIZE - 1);
     history_add(&s);
   }
+  Tuple *budget = dict_find(it, MESSAGE_KEY_Budget);
+  if (budget) budget_set(budget->value->data, budget->length);
+  graph_screen_refresh();
   if (dict_find(it, MESSAGE_KEY_Ready)) phone_send_next();
 }
 
@@ -65,6 +73,6 @@ void phone_open(void) {
   app_message_register_inbox_received(received);
   app_message_register_outbox_sent(sent);
   app_message_register_outbox_failed(failed);
-  // Room for the longest list of categories with the other settings, and for the longest spend
-  app_message_open(MAX_CATS * NAME_SIZE + 192, 256);
+  // Room for the longest list of categories with the budget and settings, and the longest spend
+  app_message_open(MAX_CATS * NAME_SIZE + sizeof(Budget) + 200, 256);
 }

@@ -1,12 +1,19 @@
 // The phone's side of the app: messages to and from the watch, and opening the settings.
 
+var budget = require('./budget');
 var spends = require('./spends');
 var settings = require('./settings');
 var settingsPage = require('./settings_page');
 
-// The watch keeps its own copy of the settings, so it gets them each time the app opens
-Pebble.addEventListener('ready', function () {
+// The watch keeps its own copy of the settings and the budget, so it gets them each time the
+// app opens
+function forWatch() {
   var message = settings.forWatch();
+  message.Budget = budget.forWatch();
+  return message;
+}
+Pebble.addEventListener('ready', function () {
+  var message = forWatch();
   message.Ready = 1;
   // The latest spend, so the watch can undo it even if it was saved by an older version
   var last = spends.latest();
@@ -19,11 +26,18 @@ Pebble.addEventListener('ready', function () {
   Pebble.sendAppMessage(message);
 });
 
+var budgetTimer;
 Pebble.addEventListener('appmessage', function (e) {
   var p = e.payload;
   if (p.Undo !== undefined) spends.remove(p.Undo);
   // The watch can still be holding spends from before the history was deleted
   else if (p.Time > settings.clearedAt()) spends.add(p);
+  // The watch adds these up too, but this puts it right if anything went wrong on the way.
+  // It waits for a gap, so that a queue of spends gets one answer.
+  clearTimeout(budgetTimer);
+  budgetTimer = setTimeout(function () {
+    Pebble.sendAppMessage({ Budget: budget.forWatch() });
+  }, 200);
 });
 
 Pebble.addEventListener('showConfiguration', function () {
@@ -36,5 +50,5 @@ Pebble.addEventListener('webviewclosed', function (e) {
   try { result = JSON.parse(e.response); } catch (err) {
     try { result = JSON.parse(decodeURIComponent(e.response)); } catch (err2) { return; }
   }
-  if (result && settings.apply(result)) Pebble.sendAppMessage(settings.forWatch());
+  if (result && settings.apply(result)) Pebble.sendAppMessage(forWatch());
 });

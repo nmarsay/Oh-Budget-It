@@ -18,7 +18,7 @@ static void undo_last(ClickRecognizerRef r, void *c) {
   Spend last;
   if (!s_shown || !history_last(&last)) { window_stack_pop(true); return; }
   QueuedSpend undo = {.spend = last};
-  undo.spend.split = 0;
+  undo.spend.split = -last.split;
   if (!queue_add(&undo)) {
     done_screen_open(false, "NOT removed\nWatch is full.\nOpen phone app");
     return;

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Graphs on the watch: a ring for the total and for each category shows what you have spent in this pay period against its target. Press Select on 0.00 pence to open them.
+- The menu with Undo last now opens from the graphs, with Select.
+
 ## 1.8.1
 
 - The original Pebble and Pebble Steel are no longer supported. They have little memory and no microphone.

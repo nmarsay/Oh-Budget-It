@@ -1,6 +1,8 @@
 // The animations are modelled on Timer+ by Eric Phillips
 // (https://github.com/YclepticStudios/pebble-timer-plus).
 #include "amount_view.h"
+#include "ring.h"
+#include "tween.h"
 
 // Ring colours. Each band runs from the end of the one before it (in pence), and
 // the ring goes from empty to full across it.
@@ -40,8 +42,6 @@ static const AmountFont FONTS[] = {
 #define BOUNCE_BACK_MS 140
 #define BOX_DELAY_MS 70       // the box follows the number, which looks like stretching
 
-typedef struct { int from, to, now; int64_t start; int ms; } Tween;
-
 enum { POUNDS, DOT, PENCE, NUM_PARTS };
 
 static Layer *s_layer;
@@ -55,46 +55,7 @@ static const AmountFont *s_font = FONTS;
 static bool s_ready;
 static int s_radius = BASE_RADIUS;
 
-int64_t now_ms(void) {
-  time_t s;
-  uint16_t ms;
-  time_ms(&s, &ms);
-  return (int64_t)s * 1000 + ms;
-}
-
-// The size of the middle circle follows Timer+: a share of the screen's height, a little
-// smaller on rectangular screens so that the ring shows at the sides.
-static int circle_radius(GRect bounds) {
-  return PBL_IF_ROUND_ELSE(bounds.size.h * BASE_RADIUS / 260, bounds.size.h * 375 / 1000);
-}
-
 int amount_view_scale(int size) { return size * s_radius / BASE_RADIUS; }
-
-static int ease_out(int distance, int elapsed, int ms) {
-  return distance * sin_lookup(TRIG_MAX_ANGLE / 4 * elapsed / ms) / TRIG_MAX_RATIO;
-}
-
-static void tween_to(Tween *t, int to, int ms) {
-  if (t->to == to) return;
-  t->from = t->now;
-  t->to = to;
-  t->ms = ms;
-  t->start = now_ms();
-}
-
-static void tween_jump(Tween *t, int value) { t->from = t->to = t->now = value; }
-
-// Returns true while still moving
-static bool tween_step(Tween *t, int64_t now) {
-  if (t->now == t->to) return false;
-  int64_t elapsed = now - t->start;
-  if (elapsed < 0 || elapsed >= t->ms) { t->now = t->to; return false; }
-  // The ring angle is too large to multiply in 32 bits, so scale it down first
-  int distance = t->to - t->from;
-  int scale = abs(distance) > 16384 ? 16 : 1;
-  t->now = t->from + ease_out(distance / scale, elapsed, t->ms) * scale;
-  return true;
-}
 
 // Height of the bounce at a moment: quickly out, then slowly back
 static int bounce_at(int64_t elapsed) {
@@ -203,26 +164,10 @@ GColor amount_view_text_color(void) {
   return PBL_IF_COLOR_ELSE((GColor){.argb = BANDS[s_band].text}, GColorWhite);
 }
 
-// Adapted from drawing_render and prv_render_progress_ring in Timer+,
-// Copyright (c) 2026 Eric Phillips, MIT License (see licenses/timer-plus.txt).
-// The colour fills the whole screen, the empty part is drawn past the edges, and a
-// circle covers the middle. A ring drawn to fit the screen leaves a thin line around it.
 static void draw_ring(GContext *ctx, GRect bounds) {
-  const int PADDING = 1;
-  graphics_context_set_fill_color(ctx, amount_view_ring_color());
-  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-
-  if (s_ring.now < TRIG_MAX_ANGLE) {
-    int32_t corner = atan2_lookup(bounds.size.h, bounds.size.w);
-    int32_t radius = (int32_t)bounds.size.h * TRIG_MAX_RATIO / sin_lookup(corner) / 2 + PADDING;
-    GRect outer = GRect(bounds.origin.x + bounds.size.w / 2 - radius,
-                        bounds.origin.y + bounds.size.h / 2 - radius, radius * 2, radius * 2);
-    graphics_context_set_fill_color(ctx, PBL_IF_COLOR_ELSE(GColorLightGray, GColorWhite));
-    graphics_fill_radial(ctx, outer, GOvalScaleModeFillCircle, radius, s_ring.now, TRIG_MAX_ANGLE);
-  }
-
-  graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_circle(ctx, grect_center_point(&bounds), s_radius);
+  ring_fill(ctx, bounds, amount_view_ring_color(), 0, TRIG_MAX_ANGLE);
+  ring_fill(ctx, bounds, RING_BLANK, s_ring.now, TRIG_MAX_ANGLE);
+  ring_fill_middle(ctx, bounds);
 }
 
 static void draw(Layer *layer, GContext *ctx) {
@@ -251,7 +196,7 @@ static void draw(Layer *layer, GContext *ctx) {
 }
 
 Layer *amount_view_create(GRect frame_rect) {
-  s_radius = circle_radius(frame_rect);
+  s_radius = ring_inner_radius(frame_rect);
   s_layer = layer_create(frame_rect);
   layer_set_update_proc(s_layer, draw);
   return s_layer;

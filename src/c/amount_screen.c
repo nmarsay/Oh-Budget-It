@@ -1,9 +1,11 @@
 #include "amount_screen.h"
 #include "amount_view.h"
+#include "graph_screen.h"
 #include "menus.h"
 #include "new_spend.h"
 #include "screens.h"
 #include "text.h"
+#include "tween.h"
 
 #define MAX_POUNDS 9999
 #define HOLD_FAST_MS 2000     // how long to hold a button before it speeds up
@@ -17,7 +19,7 @@ static void show_amount(void) {
   amount_view_set(s_pounds, s_pence, s_editing_pence);
   text_layer_set_text(s_title, s_editing_pence ? "Pence" : "Pounds");
   text_layer_set_text(s_hint, !s_editing_pence ? "Select: pence"
-                              : s_pounds || s_pence ? "Select: category" : "Select: menu");
+                              : s_pounds || s_pence ? "Select: category" : "Select: graphs");
 }
 
 // How fast a held button counts, per second. Bigger amounts go faster.
@@ -66,7 +68,7 @@ static void select_amount(ClickRecognizerRef r, void *c) {
   else if (s_pounds || s_pence) {
     g_new_spend.spend.pence = s_pounds * 100 + s_pence;
     menus_open_categories();
-  } else menus_open_options();
+  } else graph_screen_open();
 }
 static void back(ClickRecognizerRef r, void *c) {
   if (s_editing_pence) { s_editing_pence = false; show_amount(); }

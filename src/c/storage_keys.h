@@ -8,5 +8,6 @@
 #define KEY_HISTORY 4         // the latest spends, for undo
 #define KEY_ASK_WHERE 5       // whether to ask each question
 #define KEY_ASK_WHAT 6
+#define KEY_BUDGET 7          // the targets and what has been spent, for the graphs
 #define KEY_FIRST_SPEND 10    // the queue, up to 39
 #define KEY_FIRST_CAT 100     // the categories' names, up to 119

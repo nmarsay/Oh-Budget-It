@@ -8,7 +8,7 @@ A manual budgeting app for Pebble watches, designed on the Round 2. Record an am
 2. Set the pence, then press Select.
 3. Pick a category. The list opens at the bottom, so keep pressing Up to move through it. The spend is saved and sent to the phone.
 
-To remove the last spend, press Select twice on 0.00 to open the menu and pick **Undo last**. It shows the spend, then Select removes it and Back cancels. You can go back one spend at a time. The watch remembers the last 7, and gets older ones from the phone if it is connected. To add an option to that menu, add it to `OPTIONS` in `src/c/menus.c`.
+To remove the last spend, press Select twice on 0.00 to open the graphs, then again to open the menu, and pick **Undo last**. It shows the spend, then Select removes it and Back cancels. You can go back one spend at a time. The watch remembers the last 7, and gets older ones from the phone if it is connected. To add an option to that menu, add it to `OPTIONS` in `src/c/menus.c`.
 
 Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and goes faster for bigger amounts. The speeds are in `hold_speed` in `src/c/amount_screen.c`.
 
@@ -38,6 +38,20 @@ Open the app on the watch, then open its settings in the Pebble phone app. The t
 You can have up to 20 categories, with up to 23 letters in each name.
 
 The original list is `DEFAULT_CATS`, in both `src/c/settings.c` and `src/pkjs/settings.js`.
+
+## The graphs
+
+Press Select twice on 0.00 to see how you are doing in this pay period. It starts with the total, and Up and Down go round your categories. Select opens the menu.
+
+- The whole ring is the target.
+- **Yellow** is what you have spent.
+- The **black line** is today's amount: an even share of the target for the days so far, counting today.
+- The gap between them is **green** if you have spent less than today's amount, and **red** if you have spent more.
+- The short marks are the days of the pay period.
+
+The total compares all your spending with all your targets added together, so it works best when every category has a target. A category without one has a blank ring and shows what you have spent. Only your share of split spends counts.
+
+The phone works out the amounts, in `src/pkjs/budget.js`, and the watch keeps the latest ones. Without the phone it adds new spends itself, and can move on to the next pay period once. On black and white watches, the ring is black up to what you have spent.
 
 ## Splitting spends
 
@@ -87,6 +101,8 @@ The watch's code is in `src/c`:
 | `main.c` | Starts everything |
 | `amount_screen.c` | The first screen: buttons for the pounds and pence |
 | `amount_view.c` | Draws the amount and its ring |
+| `graph_screen.c` | The graphs |
+| `budget.c` | What has been spent in this pay period, for the graphs |
 | `menus.c` | The category, split and options lists |
 | `ask_screen.c` | The spoken Where and What |
 | `undo_screen.c` | Undo last |
@@ -96,9 +112,9 @@ The watch's code is in `src/c`:
 | `settings.c` | The watch's copy of the settings |
 | `storage_keys.h` | Where each thing is stored on the watch |
 | `phone.c` | Messages to and from the phone |
-| `list.c`, `text.c`, `screens.c` | Shared by the screens: lists, fitting text, and closing screens |
+| `list.c`, `text.c`, `ring.c`, `tween.c`, `screens.c` | Shared by the screens: lists, fitting text, drawing rings, movement, and closing screens |
 
-The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `settings.js` (settings, pay periods and checks) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
+The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
 
 ## Building
 

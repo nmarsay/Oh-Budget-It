@@ -1,6 +1,7 @@
 #include <pebble.h>
 #include "amount_screen.h"
 #include "ask_screen.h"
+#include "graph_screen.h"
 #include "menus.h"
 #include "phone.h"
 #include "settings.h"
@@ -9,6 +10,7 @@
 // The screens go: amount, category, split, questions, done. The README lists the files.
 int main(void) {
   cats_load();
+  graph_screen_create();
   menus_create();
   undo_screen_create();
   ask_screen_create();

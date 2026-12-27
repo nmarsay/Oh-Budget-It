@@ -18,6 +18,3 @@ void amount_view_bounce(int dir);
 // The ring's colour for the amount shown, and a text colour that is readable on it.
 GColor amount_view_ring_color(void);
 GColor amount_view_text_color(void);
-
-// The time in milliseconds, for timing animations and button holds.
-int64_t now_ms(void);
