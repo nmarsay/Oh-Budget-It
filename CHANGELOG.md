@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 - Split a spend up to 10 ways. Turn it on in the app's settings on the phone.
 - The CSV uses the same layout as BudgetingApp's export, with the full cost and your share.
