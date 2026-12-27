@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 - The watch can ask where you spent the money and what you bought. You say the answers, and they go in the CSV. Each question has its own setting, and both are off to start with.
 
