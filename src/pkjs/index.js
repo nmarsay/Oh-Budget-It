@@ -4,7 +4,8 @@ var SPLIT_KEY = 'splitting';
 
 // The Type column in the CSV: how many ways a spend is split, counting from one. The first
 // two are the names BudgetingApp uses. The same list is in src/c/main.c.
-var SPLITS = ['Personal', 'Joint', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+var SPLITS = ['Personal', 'Joint', 'Three ways', 'Four ways', 'Five ways', 'Six ways',
+  'Seven ways', 'Eight ways', 'Nine ways', 'Ten ways'];
 
 // The same list is in src/c/main.c, for a watch that hasn't heard from the phone yet
 var DEFAULT_CATS = ['Food', 'Drinks', 'Transport', 'Shopping', 'Bills', 'Fun', 'Tech', 'Other'];
@@ -119,7 +120,7 @@ Pebble.addEventListener('showConfiguration', function () {
     '<label><input id="split" type="checkbox"' + (splitting() ? ' checked' : '') + '>' +
     'Split spends with other people</label>' +
     '<p>The watch then asks how many ways to split each one, from Personal (just you) and ' +
-    'Joint (two) up to Ten. When this is off, new spends are Personal.</p>' +
+    'Joint (two) up to Ten ways. When this is off, new spends are Personal.</p>' +
     '<p id="problem"></p><button id="save">Save</button>' +
     '<h2>Your total £' + pounds(total) + '</h2>' +
     '<textarea id="csv" rows="10" readonly>' + escapeHtml(makeCsv(spends)) + '</textarea>' +

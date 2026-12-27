@@ -24,7 +24,7 @@ The original list is `DEFAULT_CATS`, in both `src/c/main.c` and `src/pkjs/index.
 
 ## Splitting spends
 
-Turn on **Split spends with other people** in the app's settings, and the watch asks how to split each spend after you pick its category: Personal (just you), Joint (two ways), or Three up to Ten. It then shows your share, to the nearest penny.
+Turn on **Split spends with other people** in the app's settings, and the watch asks how to split each spend after you pick its category: Personal (just you), Joint (two people), or Three ways up to Ten ways. It then shows your share, to the nearest penny.
 
 When it is off, new spends are Personal. Spends you have already split stay split.
 

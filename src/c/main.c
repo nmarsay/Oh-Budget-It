@@ -10,8 +10,8 @@ static const char *DEFAULT_CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 #define NAME_SIZE 24          // bytes in a category's name, with the one that ends it
 
 // How many ways a spend is split, counting from one. The same list is in src/pkjs/index.js.
-static const char *SPLITS[] = {"Personal", "Joint", "Three", "Four", "Five",
-                               "Six", "Seven", "Eight", "Nine", "Ten"};
+static const char *SPLITS[] = {"Personal", "Joint", "Three ways", "Four ways", "Five ways",
+                               "Six ways", "Seven ways", "Eight ways", "Nine ways", "Ten ways"};
 
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
 #define MAX_POUNDS 9999
