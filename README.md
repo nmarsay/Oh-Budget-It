@@ -1,6 +1,6 @@
 # Oh Budget It
 
-A manual budgeting app for the Pebble Round 2 (`gabbro`). Record an amount and a category on the watch; the phone keeps the history.
+A manual budgeting app for Pebble watches, designed on the Round 2. Record an amount and a category on the watch; the phone keeps the history.
 
 ## Using it
 
@@ -20,11 +20,17 @@ Edit the `CATS` list at the top of `src/c/main.c`.
 
 ## The ring
 
-The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. The highlight bar in the category list is the same colour. The most you can enter is 9,999.99. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`.
+The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. The highlight bar in the category list is the same colour. The most you can enter is 9,999.99. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`. On black and white watches the ring is black on white, whatever the amount.
+
+## Other watches
+
+The app builds for every Pebble. Sizes in the code are for the Round 2 (`gabbro`), and `amount_view_scale()` converts them for other screens, so use it for any new layout. Text that is too wide for a screen steps down a size.
+
+The other watches have only been tested in the emulator. To stop supporting one, remove it from `targetPlatforms` in `package.json`.
 
 ## Text size
 
-Everything except the amount follows the watch's setting in Settings > Display > Text Size. The category list uses the same row sizes as the watch's app menu, and the same text size except on Larger, where it is one step bigger. The sizes are in the `TEXT_SMALL`, `TEXT_MEDIUM` and `TEXT_LARGE` lists in `src/c/main.c`.
+Everything except the amount follows the watch's setting in Settings > Display > Text Size. On the Round 2, the category list uses the same row sizes as the watch's app menu, and the same text size except on Larger, where it is one step bigger. The sizes are in the `TEXT_SMALL`, `TEXT_MEDIUM` and `TEXT_LARGE` lists in `src/c/main.c`.
 
 ## The icon
 
@@ -42,7 +48,7 @@ The Pebble SDK doesn't run directly on Windows, so use [CloudPebble](https://clo
 
 ## Credits
 
-The code that draws the ring is adapted from [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips, and the animations are modelled on it. Timer+ is used under the MIT License; its copyright notice is in `licenses/timer-plus.txt`.
+The code that draws the ring, and the way it is sized for different screens, are adapted from [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips, and the animations are modelled on it. Timer+ is used under the MIT License; its copyright notice is in `licenses/timer-plus.txt`.
 
 ## Licence
 

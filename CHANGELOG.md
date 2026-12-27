@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The app adapts to every Pebble screen: round, rectangular, colour, and black and white.
+
 ## 1.2.1
 
 - The ring reaches the very edge of the screen, without a thin line around it.
