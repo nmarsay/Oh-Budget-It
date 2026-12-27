@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+
+This completes the watch side of the app as it was first planned.
 
 - Graphs on the watch: a ring for the total and for each category shows what you have spent in this pay period against its target. Press Select on 0.00 pence to open them, and Up or Down to turn to the next one.
 - The menu with Undo last now opens from the graphs, with Select.
