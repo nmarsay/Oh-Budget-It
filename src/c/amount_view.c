@@ -167,16 +167,34 @@ void amount_view_bounce(int dir) {
 GColor amount_view_ring_color(void) { return (GColor){.argb = BANDS[s_band].ring}; }
 GColor amount_view_text_color(void) { return (GColor){.argb = BANDS[s_band].text}; }
 
+// Adapted from drawing_render and prv_render_progress_ring in Timer+,
+// Copyright (c) 2026 Eric Phillips, MIT License (see licenses/timer-plus.txt).
+// The colour fills the whole screen, the empty part is drawn past the edges, and a
+// circle covers the middle. A ring drawn to fit the screen leaves a thin line around it.
+static void draw_ring(GContext *ctx, GRect bounds) {
+  const int PADDING = 1;
+  graphics_context_set_fill_color(ctx, amount_view_ring_color());
+  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+
+  if (s_ring.now < TRIG_MAX_ANGLE) {
+    int32_t corner = atan2_lookup(bounds.size.h, bounds.size.w);
+    int32_t radius = (int32_t)bounds.size.h * TRIG_MAX_RATIO / sin_lookup(corner) / 2 + PADDING;
+    GRect outer = GRect(bounds.origin.x + bounds.size.w / 2 - radius,
+                        bounds.origin.y + bounds.size.h / 2 - radius, radius * 2, radius * 2);
+    graphics_context_set_fill_color(ctx, GColorLightGray);
+    graphics_fill_radial(ctx, outer, GOvalScaleModeFillCircle, radius, s_ring.now, TRIG_MAX_ANGLE);
+  }
+
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_fill_circle(ctx, grect_center_point(&bounds), bounds.size.h / 2 - RING_WIDTH);
+}
+
 static void draw(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
   int mid = bounds.size.h / 2;
 
-  graphics_context_set_fill_color(ctx, GColorLightGray);
-  graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_WIDTH, 0, TRIG_MAX_ANGLE);
+  draw_ring(ctx, bounds);
   graphics_context_set_fill_color(ctx, amount_view_ring_color());
-  if (s_ring.now > 0) {
-    graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_WIDTH, 0, s_ring.now);
-  }
 
   int64_t elapsed = now_ms() - s_bounce_start;
   int stretch = s_bounce_dir ? bounce_at(elapsed - BOX_DELAY_MS) : 0;

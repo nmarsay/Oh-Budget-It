@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The ring reaches the very edge of the screen, without a thin line around it.
+
 ## 1.2.0
 
 - The app has its own icon in the watch's app menu.

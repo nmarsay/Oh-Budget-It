@@ -22,8 +22,6 @@ Edit the `CATS` list at the top of `src/c/main.c`.
 
 The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. The highlight bar in the category list is the same colour. The most you can enter is 9,999.99. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`.
 
-The animations are modelled on [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips.
-
 ## Text size
 
 Everything except the amount follows the watch's setting in Settings > Display > Text Size. The category list uses the same row sizes as the watch's app menu, and the same text size except on Larger, where it is one step bigger. The sizes are in the `TEXT_SMALL`, `TEXT_MEDIUM` and `TEXT_LARGE` lists in `src/c/main.c`.
@@ -41,3 +39,7 @@ The Pebble SDK doesn't run directly on Windows, so use [CloudPebble](https://clo
 - `main` always holds a version that builds. Make each change on its own branch and merge it when it works.
 - Version numbers are `major.minor.patch`: patch for fixes, minor for new features, major for big changes.
 - For each release, update `version` in `package.json` and `CHANGELOG.md`, then tag the commit, for example `v1.1.0`.
+
+## Credits
+
+The code that draws the ring is adapted from [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips, and the animations are modelled on it. Timer+ is used under the MIT License; its copyright notice is in `licenses/timer-plus.txt`.
