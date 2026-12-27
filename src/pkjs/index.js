@@ -87,7 +87,8 @@ Pebble.addEventListener('appmessage', function (e) {
     save(load().filter(function (s) { return s.t !== p.Undo; }));
     return;
   }
-  if (p.Time === undefined) return;  var list = load();
+  if (p.Time === undefined) return;
+  var list = load();
   var dup = list.some(function (s) { return s.t === p.Time; });
   if (!dup) {
     list.push({ t: p.Time, p: p.Amount, c: p.Category, n: p.Split || 1 });

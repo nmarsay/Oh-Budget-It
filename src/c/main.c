@@ -379,10 +379,11 @@ static void describe_last(char *text, int size, const char *heading, const Spend
   int pence = s->pence;
   snprintf(text, size, "%s\n£%d.%02d\n%s", heading, pence / 100, pence % 100, s->cat);
 }
+static bool s_undo_shown;  // whether the screen shows a spend, rather than that there is none
 static void undo_last(ClickRecognizerRef r, void *c) {
   Spend history[MAX_HISTORY];
   int n = load_history(history);
-  if (n == 0) { window_stack_pop(true); return; }
+  if (n == 0 || !s_undo_shown) { window_stack_pop(true); return; }
   Spend *last = &history[n - 1];
   last->split = 0;
   bool ok = add_to_queue(last);
@@ -506,7 +507,8 @@ static void undo_load(Window *w) {
   GSize size = layer_get_bounds(root).size;
   Spend history[MAX_HISTORY];
   int n = load_history(history);
-  if (n > 0) describe_last(s_text, sizeof(s_text), "Remove?", &history[n - 1]);
+  s_undo_shown = n > 0;
+  if (s_undo_shown) describe_last(s_text, sizeof(s_text), "Remove?", &history[n - 1]);
   else snprintf(s_text, sizeof(s_text), "There is\nnothing\nto undo");
   Font font = s_sizes->done;
   s_undo_text = three_lines(root, s_text, &font);
@@ -514,7 +516,7 @@ static void undo_load(Window *w) {
   int hint_y = font.height * 3 / 2 + s_sizes->hint.height * 3 / 4;
   Space space = {.width = size.w, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0),
                  .from_middle = hint_y};
-  const char *hint = n > 0 ? "Select: yes" : "Select: back";
+  const char *hint = s_undo_shown ? "Select: yes" : "Select: back";
   s_undo_hint = label(root, size.h / 2 + hint_y, 1, fit_plain(s_sizes->hint, hint, space));
   text_layer_set_text(s_undo_hint, hint);
 }
@@ -543,7 +545,8 @@ static void received(DictionaryIterator *it, void *ctx) {
     strncpy(s.cat, cat->value->cstring, NAME_SIZE - 1);
     add_to_history(&s);
   }
-  if (dict_find(it, MESSAGE_KEY_Ready)) send_next();}
+  if (dict_find(it, MESSAGE_KEY_Ready)) send_next();
+}
 
 int main(void) {
   load_cats();
