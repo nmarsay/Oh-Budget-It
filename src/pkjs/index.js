@@ -69,13 +69,25 @@ function makeCsv(spends) {
 
 // The watch keeps its own copy of the settings, so it gets them each time the app opens
 Pebble.addEventListener('ready', function () {
-  Pebble.sendAppMessage({ Ready: 1, Categories: loadCats().join(','), Splitting: splitting() ? 1 : 0 });
+  var message = { Ready: 1, Categories: loadCats().join(','), Splitting: splitting() ? 1 : 0 };
+  // The latest spend, so the watch can undo it even if it was saved by an older version
+  var last = load().sort(function (a, b) { return a.t - b.t; }).pop();
+  if (last) {
+    message.Time = last.t;
+    message.Amount = last.p;
+    message.Category = last.c;
+    message.Split = last.n || 1;
+  }
+  Pebble.sendAppMessage(message);
 });
 
 Pebble.addEventListener('appmessage', function (e) {
   var p = e.payload;
-  if (p.Time === undefined) return;
-  var list = load();
+  if (p.Undo !== undefined) {
+    save(load().filter(function (s) { return s.t !== p.Undo; }));
+    return;
+  }
+  if (p.Time === undefined) return;  var list = load();
   var dup = list.some(function (s) { return s.t === p.Time; });
   if (!dup) {
     list.push({ t: p.Time, p: p.Amount, c: p.Category, n: p.Split || 1 });

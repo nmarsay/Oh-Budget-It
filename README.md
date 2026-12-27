@@ -8,9 +8,11 @@ A manual budgeting app for Pebble watches, designed on the Round 2. Record an am
 2. Set the pence, then press Select.
 3. Pick a category. The list opens at the bottom, so keep pressing Up to move through it. The spend is saved and sent to the phone.
 
+To remove the last spend, press Select twice on 0.00 to open the menu and pick **Undo last**. It shows the spend, then Select removes it and Back cancels. You can go back up to 7 spends, one at a time. To add an option to that menu, add it to `OPTIONS` in `src/c/main.c`.
+
 Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and goes faster for bigger amounts. The speeds are in `hold_speed` in `src/c/main.c`.
 
-If the phone isn't connected, the watch holds up to 30 spends and sends them the next time the app is opened with the phone connected.
+If the phone isn't connected, the watch holds up to 30 spends, or undos, and sends them the next time the app is opened with the phone connected.
 
 To see your total, which counts only your share of split spends, and copy your spends as CSV, open the app's settings in the Pebble phone app. The history is stored only on the phone, so removing the app may erase it.
 

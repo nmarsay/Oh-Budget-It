@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Pressing Select on 0.00 pence opens a new menu.
+- Undo last, in that menu, removes the last spend from the watch and the phone.
+
 ## 1.5.0
 
 - Split a spend up to 10 ways. Turn it on in the app's settings on the phone.
