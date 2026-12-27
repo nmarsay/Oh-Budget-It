@@ -43,3 +43,7 @@ The Pebble SDK doesn't run directly on Windows, so use [CloudPebble](https://clo
 ## Credits
 
 The code that draws the ring is adapted from [Timer+](https://github.com/YclepticStudios/pebble-timer-plus) by Eric Phillips, and the animations are modelled on it. Timer+ is used under the MIT License; its copyright notice is in `licenses/timer-plus.txt`.
+
+## Licence
+
+Oh Budget It! is released under the MIT License; see `LICENSE`. The parts adapted from Timer+ remain under its own copyright notice.
