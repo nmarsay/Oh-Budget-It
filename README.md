@@ -41,7 +41,7 @@ The original list is `DEFAULT_CATS`, in both `src/c/settings.c` and `src/pkjs/se
 
 ## The graphs
 
-Press Select twice on 0.00 to see how you are doing in this pay period. It starts with the total, and Up and Down go round your categories. Select opens the menu.
+Press Select twice on 0.00 to see how you are doing in this pay period. It starts with the total, and Up and Down go round your categories as if they were on a big wheel. Select opens the menu.
 
 - The whole ring is the target.
 - **Yellow** is what you have spent.

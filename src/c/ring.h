@@ -9,6 +9,8 @@
 int ring_inner_radius(GRect bounds);
 void ring_fill(GContext *ctx, GRect bounds, GColor color, int from, int to);
 void ring_fill_middle(GContext *ctx, GRect bounds);
+// Covers everything outside a circle as wide as the screen, for when the ring moves on a round one
+void ring_cut_corners(GContext *ctx, GRect bounds, GColor color);
 
 // A line across the ring, or from half way to its outside edge
 typedef enum { RING_HALF, RING_FULL } RingDepth;

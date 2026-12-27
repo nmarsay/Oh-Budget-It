@@ -14,20 +14,37 @@
 
 #define FRAME_MS 33
 #define RING_MS 400
+#define TURN_MS 450
+
+// The graphs are around the rim of a big wheel, which has its middle off to the left. It turns
+// to bring the next one round. This is the angle between them, and what is behind them.
+#define STEP (TRIG_MAX_ANGLE * 40 / 360)
+#define BEHIND GColorBlack
+
+// The one on the screen, and the one coming or going
+typedef struct { Layer *layer; int line; bool moving; } Graph;
 
 static Window *s_window;
-static Layer *s_layer;        // only while the screen is open
+static Graph s_graphs[2];     // these have layers only while the screen is open
 static AppTimer *s_timer;
 static Budget s_budget;
 static bool s_known;          // whether there is a budget to show
 static int s_line;            // 0 for the total, then the categories
-static Tween s_spent;         // how far round the ring the spending reaches
+static Tween s_spent;         // how far round the ring the spending reaches, for that line
+static Tween s_turn;          // how far the wheel still has to turn to get to that line
 
-static bool has_target(void) { return s_known && s_budget.lines[s_line].target > 0; }
+static bool has_target(int line) { return s_known && s_budget.lines[line].target > 0; }
 
-static void draw_ring(GContext *ctx, GRect bounds) {
+static int spent_angle(int line) {
+  if (!has_target(line)) return 0;
+  int target = s_budget.lines[line].target, spent = s_budget.lines[line].spent;
+  if (spent < 0) return 0;
+  return spent < target ? (int64_t)TRIG_MAX_ANGLE * spent / target : TRIG_MAX_ANGLE;
+}
+
+static void draw_ring(GContext *ctx, GRect bounds, int spent) {
   int days = budget_days(&s_budget);
-  int today = TRIG_MAX_ANGLE * budget_day(&s_budget) / days, spent = s_spent.now;
+  int today = TRIG_MAX_ANGLE * budget_day(&s_budget) / days;
   ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
   if (spent < today) ring_fill(ctx, bounds, UNDER_COLOR, 0, today);
   else ring_fill(ctx, bounds, OVER_COLOR, 0, spent);
@@ -46,15 +63,15 @@ static void draw_ring(GContext *ctx, GRect bounds) {
   ring_mark(ctx, bounds, today, RING_FULL, PBL_IF_COLOR_ELSE(5, 3), GColorBlack);
 }
 
-static void draw_text(GContext *ctx, GRect bounds) {
+static void draw_text(GContext *ctx, GRect bounds, int number) {
   char first[24], second[24];
-  const BudgetLine *line = &s_budget.lines[s_line];
+  const BudgetLine *line = &s_budget.lines[number];
   int target = line->target, spent = line->spent;
   int difference = abs(target - spent);
   if (!s_known) {
     strcpy(first, "No totals yet");
     strcpy(second, "Open by phone");
-  } else if (!has_target()) {
+  } else if (!has_target(number)) {
     snprintf(first, sizeof(first), "£%d.%02d spent", spent / 100, abs(spent % 100));
     strcpy(second, "No target");
   } else {
@@ -64,40 +81,60 @@ static void draw_text(GContext *ctx, GRect bounds) {
     snprintf(second, sizeof(second), "%s£%d.%02d", over ? "" : "of ", target / 100, target % 100);
   }
   text_draw_lines(ctx, grect_center_point(&bounds), ring_inner_radius(bounds),
-                  s_line ? cats_name(s_line - 1) : "Total", first, second);
+                  number ? cats_name(number - 1) : "Total", first, second);
 }
 
 static void draw(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
-  if (has_target()) draw_ring(ctx, bounds);
+  const Graph *graph = &s_graphs[layer == s_graphs[1].layer];
+  int line = graph->line;
+  if (has_target(line)) draw_ring(ctx, bounds, line == s_line ? s_spent.now : spent_angle(line));
   else {
     ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
     ring_fill_middle(ctx, bounds);
   }
-  draw_text(ctx, bounds);
+  if (PBL_IF_ROUND_ELSE(graph->moving, false)) ring_cut_corners(ctx, bounds, BEHIND);
+  draw_text(ctx, bounds, line);
+}
+
+// Puts the two graphs nearest the front of the wheel where they should be
+static void place(void) {
+  GRect bounds = layer_get_bounds(window_get_root_layer(s_window));
+  // They are a screen's height apart when one is at the front, and further as they pass
+  int radius = bounds.size.h * TRIG_MAX_RATIO / sin_lookup(STEP);
+  int lines = 1 + cats_count(), back = -s_turn.now;
+  int first = back >= 0 ? back / STEP : -((STEP - 1 - back) / STEP);  // rounded down
+  for (int i = 0; i < 2; i++) {
+    Graph *graph = &s_graphs[i];
+    int angle = (first + i) * STEP + s_turn.now;
+    graph->line = ((s_line + first + i) % lines + lines) % lines;
+    graph->moving = angle != 0;
+    bounds.origin.x = radius * cos_lookup(angle) / TRIG_MAX_RATIO - radius;
+    bounds.origin.y = -radius * sin_lookup(angle) / TRIG_MAX_RATIO;
+    layer_set_frame(graph->layer, bounds);
+    layer_set_hidden(graph->layer, angle >= STEP);
+    layer_mark_dirty(graph->layer);
+  }
 }
 
 static void frame(void *data) {
   s_timer = NULL;
-  if (tween_step(&s_spent, now_ms())) s_timer = app_timer_register(FRAME_MS, frame, NULL);
-  layer_mark_dirty(s_layer);
+  int64_t now = now_ms();
+  bool filling = tween_step(&s_spent, now), turning = tween_step(&s_turn, now);
+  if (filling || turning) s_timer = app_timer_register(FRAME_MS, frame, NULL);
+  place();
 }
-
-static void show(void) {
-  int angle = 0;
-  if (has_target()) {
-    const BudgetLine *line = &s_budget.lines[s_line];
-    int spent = line->spent < 0 ? 0 : line->spent < line->target ? line->spent : line->target;
-    angle = (int64_t)TRIG_MAX_ANGLE * spent / line->target;
-  }
-  tween_to(&s_spent, angle, RING_MS);
+static void animate(void) {
   if (!s_timer) s_timer = app_timer_register(1, frame, NULL);
 }
 
 static void move(int by) {
   int lines = 1 + cats_count();
   s_line = (s_line + by + lines) % lines;
-  show();
+  tween_jump(&s_spent, spent_angle(s_line));
+  tween_jump(&s_turn, s_turn.now + by * STEP);  // from where it had got to
+  tween_to(&s_turn, 0, TURN_MS);
+  animate();
 }
 // Up goes to the next category, as it does in the list of them
 static void up(ClickRecognizerRef r, void *c) { move(1); }
@@ -110,28 +147,38 @@ static void clicks(void *ctx) {
 }
 
 void graph_screen_refresh(void) {
-  if (!s_layer) return;
+  if (!s_graphs[0].layer) return;
   s_known = budget_load(&s_budget);
-  if (s_line > cats_count()) s_line = 0;
-  show();
+  if (s_line > cats_count()) {
+    s_line = 0;
+    tween_jump(&s_turn, 0);
+  }
+  tween_to(&s_spent, spent_angle(s_line), RING_MS);
+  animate();
 }
 
 static void load(Window *w) {
   Layer *root = window_get_root_layer(w);
-  s_layer = layer_create(layer_get_bounds(root));
-  layer_set_update_proc(s_layer, draw);
-  layer_add_child(root, s_layer);
+  window_set_background_color(w, BEHIND);
+  for (int i = 0; i < 2; i++) {
+    s_graphs[i].layer = layer_create(layer_get_bounds(root));
+    layer_set_update_proc(s_graphs[i].layer, draw);
+    layer_add_child(root, s_graphs[i].layer);
+  }
   s_line = 0;
   tween_jump(&s_spent, 0);
+  tween_jump(&s_turn, 0);
   graph_screen_refresh();
+  place();
 }
 static void unload(Window *w) {
   if (s_timer) app_timer_cancel(s_timer);
   s_timer = NULL;
-  layer_destroy(s_layer);
-  s_layer = NULL;
+  for (int i = 0; i < 2; i++) {
+    layer_destroy(s_graphs[i].layer);
+    s_graphs[i].layer = NULL;
+  }
 }
-
 void graph_screen_create(void) {
   s_window = screen_create((WindowHandlers){.load = load, .unload = unload});
   window_set_click_config_provider(s_window, clicks);

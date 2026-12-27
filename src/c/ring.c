@@ -16,6 +16,12 @@ static int outer_radius(GRect bounds) {
   return (int32_t)bounds.size.h * TRIG_MAX_RATIO / sin_lookup(corner) / 2 + PADDING;
 }
 
+static GRect outer_square(GRect bounds) {
+  int radius = outer_radius(bounds);
+  return GRect(bounds.origin.x + bounds.size.w / 2 - radius,
+               bounds.origin.y + bounds.size.h / 2 - radius, radius * 2, radius * 2);
+}
+
 // Drawn past the edges, because a ring drawn to fit the screen leaves a thin line around it
 void ring_fill(GContext *ctx, GRect bounds, GColor color, int from, int to) {
   if (from >= to) return;
@@ -24,10 +30,14 @@ void ring_fill(GContext *ctx, GRect bounds, GColor color, int from, int to) {
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
     return;
   }
-  int radius = outer_radius(bounds);
-  GRect outer = GRect(bounds.origin.x + bounds.size.w / 2 - radius,
-                      bounds.origin.y + bounds.size.h / 2 - radius, radius * 2, radius * 2);
-  graphics_fill_radial(ctx, outer, GOvalScaleModeFillCircle, radius, from, to);
+  graphics_fill_radial(ctx, outer_square(bounds), GOvalScaleModeFillCircle, outer_radius(bounds),
+                       from, to);
+}
+
+void ring_cut_corners(GContext *ctx, GRect bounds, GColor color) {
+  graphics_context_set_fill_color(ctx, color);
+  graphics_fill_radial(ctx, outer_square(bounds), GOvalScaleModeFillCircle,
+                       outer_radius(bounds) - bounds.size.w / 2, 0, TRIG_MAX_ANGLE);
 }
 
 void ring_fill_middle(GContext *ctx, GRect bounds) {
