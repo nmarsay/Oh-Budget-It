@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
 - The ring reaches the very edge of the screen, without a thin line around it.
 
