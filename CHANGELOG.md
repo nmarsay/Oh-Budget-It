@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.0
 
 - Set your pay day in the app's settings: monthly, weekly, every 2 weeks or every 4 weeks. Budget periods run from one pay day to the next.
 - The categories are now a table, with a target for each one and what you have spent this period. Drag the rows to change the order.
