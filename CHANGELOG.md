@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - The app adapts to every Pebble screen: round, rectangular, colour, and black and white.
 
