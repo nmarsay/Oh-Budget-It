@@ -39,11 +39,22 @@ static GPoint point_at(GRect bounds, int radius, int angle) {
   return GPoint(middle.x + sin_lookup(angle) * radius / TRIG_MAX_RATIO,
                 middle.y - cos_lookup(angle) * radius / TRIG_MAX_RATIO);
 }
+// How far the edge of the screen is from the middle, in one direction
+static int edge_radius(GRect bounds, int angle) {
+#ifdef PBL_ROUND
+  return bounds.size.w / 2;
+#else
+  int across = abs((int)sin_lookup(angle)), up = abs((int)cos_lookup(angle));
+  int side = across ? bounds.size.w / 2 * TRIG_MAX_RATIO / across : INT_MAX;
+  int top = up ? bounds.size.h / 2 * TRIG_MAX_RATIO / up : INT_MAX;
+  return side < top ? side : top;
+#endif
+}
 void ring_mark(GContext *ctx, GRect bounds, int angle, RingDepth depth, int width, GColor color) {
-  int inner = ring_inner_radius(bounds);
-  // The ring is narrowest at the sides
-  int outer = depth == RING_HALF ? inner + (bounds.size.w / 2 - inner) / 2 : outer_radius(bounds);
+  int from = ring_inner_radius(bounds);
+  if (depth == RING_HALF) from = (from + edge_radius(bounds, angle)) / 2;
   graphics_context_set_stroke_color(ctx, color);
   graphics_context_set_stroke_width(ctx, width);
-  graphics_draw_line(ctx, point_at(bounds, inner, angle), point_at(bounds, outer, angle));
+  graphics_draw_line(ctx, point_at(bounds, from, angle),
+                     point_at(bounds, outer_radius(bounds), angle));
 }
