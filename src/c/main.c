@@ -431,17 +431,21 @@ static void start_asking(int split) {
   memset(s_answers, 0, sizeof(s_answers));
   ask_from(0);
 }
+// The buttons get a pointer to their question, not its number: the watch takes a zero to mean
+// there is nothing to pass on, and passes the window instead
+static int question_number(void *c) { return (const char **)c - QUESTIONS; }
 static void ask_speak(ClickRecognizerRef r, void *c) {
 #ifdef PBL_MICROPHONE
-  s_question = (int)c;
+  s_question = question_number(c);
   if (dictation_session_start(s_dictation) != DictationSessionStatusSuccess) {
     text_layer_set_text(s_ask_text[s_question][1], "Can't listen");
   }
 #endif
 }
 static void ask_skip(ClickRecognizerRef r, void *c) {
-  s_answers[(int)c][0] = '\0';
-  ask_from((int)c + 1);
+  int i = question_number(c);
+  s_answers[i][0] = '\0';
+  ask_from(i + 1);
 }
 static void ask_clicks(void *ctx) {
   window_single_click_subscribe(BUTTON_ID_SELECT, ask_speak);
@@ -672,7 +676,7 @@ int main(void) {
     s_ask_wins[i] = window_create();
     window_set_user_data(s_ask_wins[i], (void *)i);
     window_set_window_handlers(s_ask_wins[i], (WindowHandlers){.load = ask_load, .unload = ask_unload});
-    window_set_click_config_provider_with_context(s_ask_wins[i], ask_clicks, (void *)i);
+    window_set_click_config_provider_with_context(s_ask_wins[i], ask_clicks, &QUESTIONS[i]);
   }
   window_set_click_config_provider(s_amount_win, clicks);
   app_message_register_inbox_received(received);
