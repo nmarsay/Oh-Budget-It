@@ -1,6 +1,7 @@
 // Adapted from drawing_render and prv_render_progress_ring in Timer+,
 // Copyright (c) 2026 Eric Phillips, MIT License (see licenses/timer-plus.txt).
 #include "ring.h"
+#include <limits.h>
 
 // The size of the middle circle follows Timer+: a share of the screen's height, a little
 // smaller on rectangular screens so that the ring shows at the sides.
