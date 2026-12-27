@@ -2,6 +2,7 @@
 #include <pebble.h>
 
 // Numbers that slide to a new value, quickly at first and then slowing down.
+// They need to take well under a second.
 
 typedef struct { int from, to, now; int64_t start; int ms; } Tween;
 

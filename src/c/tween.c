@@ -24,8 +24,9 @@ void tween_jump(Tween *t, int value) { t->from = t->to = t->now = value; }
 // Returns true while still moving
 bool tween_step(Tween *t, int64_t now) {
   if (t->now == t->to) return false;
-  int64_t elapsed = now - t->start;
-  if (elapsed < 0 || elapsed >= t->ms) { t->now = t->to; return false; }
+  // The clock can be a whole second out for a moment, so only the part under a second counts
+  int elapsed = ((now - t->start) % 1000 + 1000) % 1000;
+  if (elapsed >= t->ms) { t->now = t->to; return false; }
   // The ring angle is too large to multiply in 32 bits, so scale it down first
   int distance = t->to - t->from;
   int scale = abs(distance) > 16384 ? 16 : 1;
