@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - Set your own categories in the app's settings on the phone.
 - The category list opens at the bottom, so you can carry on pressing Up after setting the amount.
