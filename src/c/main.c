@@ -55,17 +55,34 @@ static int text_width(const char *text, Font font) {
       GRect(0, 0, 500, 60), GTextOverflowModeWordWrap, GTextAlignmentLeft).w;
 }
 
-// The first font, from this one down, in which the text is no wider than the space
-static Font fit_font(Font font, const Font *smaller, int count, const char *text, int space) {
-  for (int i = 0; i < count && text_width(text, font) > space; i++) {
+// How far in from the left a circle starts, at a distance from its middle
+static int curve_inset(int radius, int from_middle) {
+  int x = 0;
+  while (x < radius &&
+         (radius - x) * (radius - x) + from_middle * from_middle > radius * radius) x++;
+  return x;
+}
+// The first font, from this one down, in which a centred line of text fits the space.
+// That is either a width or, if there is a radius, a circle whose middle is some way
+// above or below the line. The circle has to be wide enough at the line's far edge.
+typedef struct { int width, radius, from_middle; } Space;
+static Font fit_font(Font font, const Font *smaller, int count, const char *text, Space space) {
+  for (int i = 0; i < count; i++) {
+    int width = space.width;
+    if (space.radius) {
+      width = 2 * (space.radius - curve_inset(space.radius, space.from_middle + font.height / 2));
+    }
+    if (text_width(text, font) <= width) break;
     if (smaller[i].height < font.height) font = smaller[i];
   }
   return font;
 }
-#define FIT_BOLD(font, text, space) \
-  fit_font(font, BOLD_FONTS, ARRAY_LENGTH(BOLD_FONTS), text, space)
-#define FIT_PLAIN(font, text, space) \
-  fit_font(font, PLAIN_FONTS, ARRAY_LENGTH(PLAIN_FONTS), text, space)
+static Font fit_bold(Font font, const char *text, Space space) {
+  return fit_font(font, BOLD_FONTS, ARRAY_LENGTH(BOLD_FONTS), text, space);
+}
+static Font fit_plain(Font font, const char *text, Space space) {
+  return fit_font(font, PLAIN_FONTS, ARRAY_LENGTH(PLAIN_FONTS), text, space);
+}
 
 // The Time 2 and Round 2 report their Small, Medium and Large settings one step up
 static const TextSizes *sizes_for(PreferredContentSize size, int screen_width) {
@@ -190,13 +207,6 @@ static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) {
   return taller ? s_sizes->selected_height : s_sizes->row_height;
 }
 
-// How far in from the left a circle starts, at a distance from its middle
-static int curve_inset(int radius, int from_middle) {
-  int x = 0;
-  while (x < radius &&
-         (radius - x) * (radius - x) + from_middle * from_middle > radius * radius) x++;
-  return x;
-}
 
 static int row_indent(int width) { return PBL_IF_ROUND_ELSE(width / 10, width / 20); }
 
@@ -249,11 +259,12 @@ static void amount_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   int mid = layer_get_bounds(root).size.h / 2;
   layer_add_child(root, amount_view_create(layer_get_bounds(root)));
-  int radius = amount_view_scale(102), title_y = amount_view_scale(59), hint_y = amount_view_scale(51);
-  int title_space = 2 * (radius - curve_inset(radius, title_y));
-  int hint_space = 2 * (radius - curve_inset(radius, hint_y));
-  s_title = label(root, mid - title_y, 1, FIT_BOLD(s_sizes->title, "Pounds", title_space));
-  s_hint = label(root, mid + hint_y, 1, FIT_PLAIN(s_sizes->hint, "Select: category", hint_space));
+  int radius = amount_view_scale(102);
+  int title_y = amount_view_scale(59), hint_y = amount_view_scale(51);
+  Space title_space = {.radius = radius, .from_middle = title_y};
+  Space hint_space = {.radius = radius, .from_middle = hint_y};
+  s_title = label(root, mid - title_y, 1, fit_bold(s_sizes->title, "Pounds", title_space));
+  s_hint = label(root, mid + hint_y, 1, fit_plain(s_sizes->hint, "Select: category", hint_space));
   show_amount();
 }
 static void cat_load(Window *w) {
@@ -285,8 +296,9 @@ static void done_load(Window *w) {
     memcpy(line, start, length);
     line[length] = '\0';
     start += length + 1;
-    int inset = i == 1 ? 0 : PBL_IF_ROUND_ELSE(curve_inset(size.w / 2, s_done_font.height), 0);
-    s_done_font = FIT_BOLD(s_done_font, line, size.w - 2 * inset - 4);
+    Space space = {.width = size.w - 4, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0),
+                   .from_middle = i == 1 ? 0 : s_done_font.height};
+    s_done_font = fit_bold(s_done_font, line, space);
   }
   // The second line goes in the middle of the screen
   s_done = label(root, mid - s_done_font.height, 3, s_done_font);
@@ -298,9 +310,10 @@ int main(void) {
   int width = layer_get_bounds(window_get_root_layer(s_amount_win)).size.w;
   s_sizes = sizes_for(preferred_content_size(), width);
   s_row_font = usable_font(s_sizes->row, s_sizes->title);
-  for (int i = 0; i < NUM_CATS; i++) {
-    s_row_font = FIT_BOLD(s_row_font, CATS[i], width - 2 * row_indent(width));
-  }
+  // On round screens, names have to fit the rows above and below the selected one
+  Space space = {.width = width - 2 * row_indent(width), .radius = PBL_IF_ROUND_ELSE(width / 2, 0),
+                 .from_middle = (s_sizes->selected_height + s_sizes->row_height) / 2};
+  for (int i = 0; i < NUM_CATS; i++) s_row_font = fit_bold(s_row_font, CATS[i], space);
   s_cat_win = window_create();
   s_done_win = window_create();
   window_set_window_handlers(s_amount_win, (WindowHandlers){.load = amount_load});
