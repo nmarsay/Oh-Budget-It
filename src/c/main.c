@@ -410,12 +410,12 @@ static List s_split_list = {.count = split_count, .name = split_name, .pick = sp
 
 // The menu that opens from £0.00. To add an option, add its name and what it does.
 static void open_undo(void) { window_stack_push(s_undo_win, true); }
-static const struct { const char *name; void (*open)(void); } OPTIONS[] = {
+static const struct { const char *name; void (*start)(void); } OPTIONS[] = {
   {"Undo last", open_undo},
 };
 static int option_count(void) { return ARRAY_LENGTH(OPTIONS); }
 static const char *option_name(int item) { return OPTIONS[item].name; }
-static void option_pick(int item) { OPTIONS[item].open(); }
+static void option_pick(int item) { OPTIONS[item].start(); }
 static List s_option_list = {.count = option_count, .name = option_name, .pick = option_pick};
 
 // Centred text, with its first line's letters centred on a height
