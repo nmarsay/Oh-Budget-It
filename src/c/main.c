@@ -9,15 +9,21 @@ static const char *DEFAULT_CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 #define MAX_CATS 20           // these two limits are in src/pkjs/index.js too
 #define NAME_SIZE 24          // bytes in a category's name, with the one that ends it
 
+// How many ways a spend is split, counting from one. The same list is in src/pkjs/index.js.
+static const char *SPLITS[] = {"Personal", "Joint", "Three", "Four", "Five",
+                               "Six", "Seven", "Eight", "Nine", "Ten"};
+
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
 #define MAX_POUNDS 9999
 #define HOLD_FAST_MS 2000     // how long to hold a button before it speeds up
 #define KEY_COUNT 1
 #define KEY_NUM_CATS 2
+#define KEY_SPLITTING 3       // whether to ask how a spend is split
 #define KEY_FIRST 10          // the queue of spends
 #define KEY_FIRST_CAT 100
 
-typedef struct { int32_t time; int32_t pence; char cat[NAME_SIZE]; } Spend;
+// New fields go at the end, so spends queued by version 1.4.0, without a split, still load
+typedef struct { int32_t time; int32_t pence; char cat[NAME_SIZE]; int32_t split; } Spend;
 typedef struct { int32_t time; int32_t pence; int32_t cat; } OldSpend;  // up to version 1.3.0
 
 // Text sizes for the watch's Text Size setting. The amount itself stays the same.
@@ -41,7 +47,6 @@ static const TextSizes TEXT_LARGE = {
   .row = {FONT_KEY_BIG_ROW, 36}, .done = {FONT_KEY_BITHAM_42_BOLD, 42},
   .selected_height = 66, .row_height = 56};
 static const TextSizes *s_sizes;
-static Font s_row_font;
 
 // Sizes to step down through
 static const Font BOLD_FONTS[] = {
@@ -101,9 +106,17 @@ static const TextSizes *sizes_for(PreferredContentSize size, int screen_width) {
 // Where to put a line of text so its letters are centred on a point
 static int text_top(int middle, Font font) { return middle - font.height * 16 / 25; }
 
-static Window *s_amount_win, *s_cat_win, *s_done_win;
+static Window *s_amount_win, *s_cat_win, *s_split_win, *s_done_win;
 static TextLayer *s_title, *s_hint, *s_done;
-static MenuLayer *s_menu;
+// A list to pick from. It is upside down on the watch: the first item is at the bottom, where
+// the list opens, so the Up button that raised the amount carries on to the next item.
+typedef struct {
+  MenuLayer *menu;
+  Font font;
+  int (*count)(void);
+  const char *(*name)(int item);
+  void (*pick)(int item);
+} List;
 static int s_pounds, s_pence;
 static bool s_editing_pence, s_sending;
 static AppTimer *s_exit_timer;
@@ -150,9 +163,6 @@ static bool set_cats(const char *text) {
   return true;
 }
 
-// The list is upside down on the watch: the first category is at the bottom, where the
-// list opens, so the Up button that raised the amount carries on to the next category.
-static const char *cat_in_row(int row) { return s_cats[s_num_cats - 1 - row]; }
 
 static int queue_count(void) { return persist_read_int(KEY_COUNT); }
 
@@ -160,9 +170,10 @@ static void read_spend(int i, Spend *s) {
   if (persist_get_size(KEY_FIRST + i) == (int)sizeof(OldSpend)) {
     OldSpend old;
     persist_read_data(KEY_FIRST + i, &old, sizeof(old));
-    *s = (Spend){.time = old.time, .pence = old.pence};
+    *s = (Spend){.time = old.time, .pence = old.pence, .split = 1};
     strncpy(s->cat, DEFAULT_CATS[old.cat % NUM_DEFAULT_CATS], NAME_SIZE - 1);
   } else {
+    *s = (Spend){.split = 1};
     persist_read_data(KEY_FIRST + i, s, sizeof(*s));
   }
 }
@@ -178,6 +189,7 @@ static void send_next(void) {
   dict_write_int32(it, MESSAGE_KEY_Time, s.time);
   dict_write_int32(it, MESSAGE_KEY_Amount, s.pence);
   dict_write_cstring(it, MESSAGE_KEY_Category, s.cat);
+  dict_write_int32(it, MESSAGE_KEY_Split, s.split);
   s_sending = app_message_outbox_send() == APP_MSG_OK;
 }
 
@@ -258,7 +270,8 @@ static void clicks(void *ctx) {
   window_single_click_subscribe(BUTTON_ID_BACK, back);
 }
 
-static uint16_t rows(MenuLayer *m, uint16_t s, void *c) { return s_num_cats; }
+static int item_in_row(const List *list, int row) { return list->count() - 1 - row; }
+static uint16_t rows(MenuLayer *m, uint16_t s, void *c) { return ((List *)c)->count(); }
 static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) {
   // On round screens the selected row, which stays in the middle, is taller
   bool taller = PBL_IF_ROUND_ELSE(menu_layer_is_index_selected(m, i), false);
@@ -269,6 +282,7 @@ static int row_indent(int width) { return PBL_IF_ROUND_ELSE(width / 10, width / 
 
 // Left-aligned like the watch's own menu, which follows the curve of a round screen
 static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
+  const List *list = c;
   GSize size = layer_get_bounds(cell).size;
   int x = row_indent(size.w), right = size.w;
 #ifdef PBL_ROUND
@@ -281,32 +295,59 @@ static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
   graphics_context_set_text_color(
       g, menu_cell_layer_is_highlighted(cell) ? amount_view_text_color() : GColorBlack);
   // Only tall enough for one line, so a name that is too long ends in dots
-  graphics_draw_text(g, cat_in_row(i->row), fonts_get_system_font(s_row_font.key),
-                     GRect(x, text_top(size.h / 2, s_row_font), right - x,
-                           s_row_font.height * 3 / 2),
+  graphics_draw_text(g, list->name(item_in_row(list, i->row)),
+                     fonts_get_system_font(list->font.key),
+                     GRect(x, text_top(size.h / 2, list->font), right - x,
+                           list->font.height * 3 / 2),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
-static void pick(MenuLayer *m, MenuIndex *i, void *c) {
+static void pick_row(MenuLayer *m, MenuIndex *i, void *c) {
+  const List *list = c;
+  list->pick(item_in_row(list, i->row));
+}
+
+static char s_cat[NAME_SIZE];  // the category picked for this spend
+
+static void close_window(Window *w) {
+  if (window_stack_contains_window(w)) window_stack_remove(w, false);
+}
+static void save_spend(int split) {
   int n = queue_count();
   bool ok = n < MAX_QUEUE;
   if (ok) {
-    Spend s = {.time = time(NULL), .pence = s_pounds * 100 + s_pence};
-    strncpy(s.cat, cat_in_row(i->row), NAME_SIZE - 1);
+    Spend s = {.time = time(NULL), .pence = s_pounds * 100 + s_pence, .split = split};
+    strncpy(s.cat, s_cat, NAME_SIZE - 1);
     ok = persist_write_data(KEY_FIRST + n, &s, sizeof(s)) == (int)sizeof(s);
     if (ok) persist_write_int(KEY_COUNT, n + 1);
   }
   if (ok) {
-    snprintf(s_done_buf, sizeof(s_done_buf), "Saved\n£%d.%02d\n%s", s_pounds, s_pence,
-             cat_in_row(i->row));
+    int share = (s_pounds * 100 + s_pence + split / 2) / split;  // to the nearest penny
+    snprintf(s_done_buf, sizeof(s_done_buf), "%s\n£%d.%02d\n%s",
+             split > 1 ? "Your share" : "Saved", share / 100, share % 100, s_cat);
   } else snprintf(s_done_buf, sizeof(s_done_buf), "NOT saved\nWatch is full.\nOpen phone app");
   s_done_font = ok ? s_sizes->done : s_sizes->title;  // the longer message needs the room
   // Push first: the system closes an app whose window stack is empty
   window_stack_push(s_done_win, true);
-  window_stack_remove(s_cat_win, false);
-  window_stack_remove(s_amount_win, false);
+  close_window(s_split_win);
+  close_window(s_cat_win);
+  close_window(s_amount_win);
   s_exit_timer = app_timer_register(5000, quit, NULL);
   send_next();
 }
+
+static int cat_count(void) { return s_num_cats; }
+static const char *cat_name(int item) { return s_cats[item]; }
+static void cat_pick(int item) {
+  strncpy(s_cat, s_cats[item], NAME_SIZE - 1);
+  if (persist_read_bool(KEY_SPLITTING)) window_stack_push(s_split_win, true);
+  else save_spend(1);
+}
+static List s_cat_list = {.count = cat_count, .name = cat_name, .pick = cat_pick};
+
+static int split_count(void) { return ARRAY_LENGTH(SPLITS); }
+static const char *split_name(int item) { return SPLITS[item]; }
+static void split_pick(int item) { save_spend(item + 1); }
+static List s_split_list = {.count = split_count, .name = split_name, .pick = split_pick};
 
 // Centred text, with its first line's letters centred on a height
 static TextLayer *label(Layer *root, int middle, int lines, Font font) {
@@ -332,36 +373,38 @@ static void amount_load(Window *w) {
   show_amount();
 }
 // The largest size in which every name fits, but no smaller than the other text
-static void choose_row_font(int width) {
+static void choose_row_font(List *list, int width) {
   // On round screens, names have to fit the rows above and below the selected one
   Space space = {.width = width - 2 * row_indent(width), .radius = PBL_IF_ROUND_ELSE(width / 2, 0),
                  .from_middle = (s_sizes->selected_height + s_sizes->row_height) / 2};
-  s_row_font = usable_font(s_sizes->row, s_sizes->title);
-  for (int i = 0; i < s_num_cats; i++) s_row_font = fit_bold(s_row_font, s_cats[i], space);
-  if (s_row_font.height < s_sizes->title.height) s_row_font = s_sizes->title;
+  Font font = usable_font(s_sizes->row, s_sizes->title);
+  for (int i = 0; i < list->count(); i++) font = fit_bold(font, list->name(i), space);
+  list->font = font.height < s_sizes->title.height ? s_sizes->title : font;
 }
-static void start_at_bottom(void) {
-  menu_layer_set_selected_index(s_menu, MenuIndex(0, s_num_cats - 1),
+static void start_at_bottom(const List *list) {
+  menu_layer_set_selected_index(list->menu, MenuIndex(0, list->count() - 1),
                                 PBL_IF_ROUND_ELSE(MenuRowAlignCenter, MenuRowAlignBottom), false);
 }
-static void cat_load(Window *w) {
+static void list_load(Window *w, List *list) {
   Layer *root = window_get_root_layer(w);
   // On round screens, only as tall as the rows that fit whole, like the watch's own menu
   GRect frame = layer_get_bounds(root);
-  choose_row_font(frame.size.w);
+  choose_row_font(list, frame.size.w);
   int spare = frame.size.h - s_sizes->selected_height;
   int margin = PBL_IF_ROUND_ELSE(spare % (2 * s_sizes->row_height) / 2, 0);
-  if (s_menu) menu_layer_destroy(s_menu);  // left from an earlier visit
-  s_menu = menu_layer_create(grect_inset(frame, GEdgeInsets(margin, 0)));
-  menu_layer_set_callbacks(s_menu, NULL, (MenuLayerCallbacks){
+  if (list->menu) menu_layer_destroy(list->menu);  // left from an earlier visit
+  list->menu = menu_layer_create(grect_inset(frame, GEdgeInsets(margin, 0)));
+  menu_layer_set_callbacks(list->menu, list, (MenuLayerCallbacks){
     .get_num_rows = rows, .get_cell_height = row_height, .draw_row = draw_row,
-    .select_click = pick});
+    .select_click = pick_row});
   // The highlight bar matches the ring around the amount
-  menu_layer_set_highlight_colors(s_menu, amount_view_ring_color(), amount_view_text_color());
-  menu_layer_set_click_config_onto_window(s_menu, w);
-  layer_add_child(root, menu_layer_get_layer(s_menu));
-  start_at_bottom();
+  menu_layer_set_highlight_colors(list->menu, amount_view_ring_color(), amount_view_text_color());
+  menu_layer_set_click_config_onto_window(list->menu, w);
+  layer_add_child(root, menu_layer_get_layer(list->menu));
+  start_at_bottom(list);
 }
+static void cat_load(Window *w) { list_load(w, &s_cat_list); }
+static void split_load(Window *w) { list_load(w, &s_split_list); }
 static void done_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   GSize size = layer_get_bounds(root).size;
@@ -386,11 +429,14 @@ static void done_load(Window *w) {
 
 static void received(DictionaryIterator *it, void *ctx) {
   Tuple *cats = dict_find(it, MESSAGE_KEY_Categories);
-  if (cats && cats->type == TUPLE_CSTRING && set_cats(cats->value->cstring) && s_menu) {
-    choose_row_font(layer_get_bounds(menu_layer_get_layer(s_menu)).size.w);
-    menu_layer_reload_data(s_menu);
-    start_at_bottom();
+  if (cats && cats->type == TUPLE_CSTRING && set_cats(cats->value->cstring) &&
+      s_cat_list.menu) {
+    choose_row_font(&s_cat_list, layer_get_bounds(menu_layer_get_layer(s_cat_list.menu)).size.w);
+    menu_layer_reload_data(s_cat_list.menu);
+    start_at_bottom(&s_cat_list);
   }
+  Tuple *splitting = dict_find(it, MESSAGE_KEY_Splitting);
+  if (splitting) persist_write_bool(KEY_SPLITTING, splitting->value->int32 != 0);
   if (dict_find(it, MESSAGE_KEY_Ready)) send_next();
 }
 
@@ -401,9 +447,11 @@ int main(void) {
   s_sizes = sizes_for(preferred_content_size(), width);
 
   s_cat_win = window_create();
+  s_split_win = window_create();
   s_done_win = window_create();
   window_set_window_handlers(s_amount_win, (WindowHandlers){.load = amount_load});
   window_set_window_handlers(s_cat_win, (WindowHandlers){.load = cat_load});
+  window_set_window_handlers(s_split_win, (WindowHandlers){.load = split_load});
   window_set_window_handlers(s_done_win, (WindowHandlers){.load = done_load});
   window_set_click_config_provider(s_amount_win, clicks);
   app_message_register_inbox_received(received);

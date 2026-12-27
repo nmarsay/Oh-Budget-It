@@ -12,7 +12,7 @@ Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and 
 
 If the phone isn't connected, the watch holds up to 30 spends and sends them the next time the app is opened with the phone connected.
 
-To see your total and copy your spends as CSV, open the app's settings in the Pebble phone app. The history is stored only on the phone, so removing the app may erase it.
+To see your total, which counts only your share of split spends, and copy your spends as CSV, open the app's settings in the Pebble phone app. The history is stored only on the phone, so removing the app may erase it.
 
 ## Changing the categories
 
@@ -21,6 +21,21 @@ Open the app on the watch, then open its settings in the Pebble phone app. Type 
 You can have up to 20 categories, with up to 23 letters in each name. Saving an empty box brings back the original list. Changing the list doesn't change spends you have already saved.
 
 The original list is `DEFAULT_CATS`, in both `src/c/main.c` and `src/pkjs/index.js`.
+
+## Splitting spends
+
+Turn on **Split spends with other people** in the app's settings, and the watch asks how to split each spend after you pick its category: Personal (just you), Joint (two ways), or Three up to Ten. It then shows your share, to the nearest penny.
+
+When it is off, new spends are Personal. Spends you have already split stay split.
+
+## The CSV
+
+The settings page shows every spend in the layout that BudgetingApp exports, oldest first, separated by semicolons:
+
+    Where;What;Date;Category;Type;Cost;Expense
+    ;;04/10/2026;Food;Joint;42.50;21.25
+
+`Cost` is the full price and `Expense` is your share. `Where` and `What` are always empty, because the watch doesn't ask for them. BudgetingApp itself only uses the types Personal and Joint. The layout is the same whether splitting is on or off.
 
 ## The ring
 

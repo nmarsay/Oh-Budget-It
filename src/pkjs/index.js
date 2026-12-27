@@ -1,5 +1,10 @@
 var KEY = 'spends';
 var CATS_KEY = 'categories';
+var SPLIT_KEY = 'splitting';
+
+// The Type column in the CSV: how many ways a spend is split, counting from one. The first
+// two are the names BudgetingApp uses. The same list is in src/c/main.c.
+var SPLITS = ['Personal', 'Joint', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 // The same list is in src/c/main.c, for a watch that hasn't heard from the phone yet
 var DEFAULT_CATS = ['Food', 'Drinks', 'Transport', 'Shopping', 'Bills', 'Fun', 'Tech', 'Other'];
@@ -43,9 +48,27 @@ function escapeHtml(text) {
     .replace(/"/g, '&quot;');
 }
 
-// The watch keeps its own copy of the categories, so it gets them each time the app opens
+function splitting() { return localStorage.getItem(SPLIT_KEY) === '1'; }
+
+// Your share in pence, to the nearest penny. Spends saved before version 1.5.0 have no split.
+function share(spend) { return Math.round(spend.p / (spend.n || 1)); }
+function pounds(pence) { return (pence / 100).toFixed(2); }
+
+// The same layout as BudgetingApp's own export: semicolons, no quotes, oldest first
+function makeCsv(spends) {
+  var rows = spends.slice().sort(function (a, b) { return a.t - b.t; }).map(function (s) {
+    var d = new Date(s.t * 1000);
+    var date = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+    // The watch doesn't ask where or what, so those two are empty
+    return ['', '', date, s.c.replace(/;/g, ','), SPLITS[(s.n || 1) - 1], pounds(s.p),
+      pounds(share(s))].join(';');
+  });
+  return ['Where;What;Date;Category;Type;Cost;Expense'].concat(rows).join('\n');
+}
+
+// The watch keeps its own copy of the settings, so it gets them each time the app opens
 Pebble.addEventListener('ready', function () {
-  Pebble.sendAppMessage({ Ready: 1, Categories: loadCats().join(',') });
+  Pebble.sendAppMessage({ Ready: 1, Categories: loadCats().join(','), Splitting: splitting() ? 1 : 0 });
 });
 
 Pebble.addEventListener('appmessage', function (e) {
@@ -54,7 +77,7 @@ Pebble.addEventListener('appmessage', function (e) {
   var list = load();
   var dup = list.some(function (s) { return s.t === p.Time; });
   if (!dup) {
-    list.push({ t: p.Time, p: p.Amount, c: p.Category });
+    list.push({ t: p.Time, p: p.Amount, c: p.Category, n: p.Split || 1 });
     save(list);
   }
 });
@@ -69,7 +92,7 @@ function pageScript() {
     // The emulator gives an address to go back to; the phone app watches for pebblejs://close
     var back = location.href.match(/[?&]return_to=([^&#]*)/);
     location.href = (back ? decodeURIComponent(back[1]) : 'pebblejs://close#') +
-      encodeURIComponent(JSON.stringify({ cats: cats.list }));
+      encodeURIComponent(JSON.stringify({ cats: cats.list, split: el('split').checked }));
   };
   el('copy').onclick = function () {
     el('csv').select();
@@ -79,28 +102,27 @@ function pageScript() {
 }
 
 Pebble.addEventListener('showConfiguration', function () {
-  var total = 0;
-  var csv = 'date,time,amount,category\n' + load().map(function (s) {
-    var d = new Date(s.t * 1000);
-    total += s.p;
-    var cat = /"/.test(s.c) ? '"' + s.c.replace(/"/g, '""') + '"' : s.c;
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ',' +
-      pad(d.getHours()) + ':' + pad(d.getMinutes()) + ',' + (s.p / 100).toFixed(2) + ',' + cat;
-  }).join('\n');
+  var spends = load();
+  var total = spends.reduce(function (sum, s) { return sum + share(s); }, 0);
 
   var html = '<!doctype html><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{font:16px sans-serif;padding:16px;margin:0}h2{margin:0 0 8px}' +
     'textarea{width:100%;box-sizing:border-box;font:16px sans-serif;padding:8px}' +
     'button{font:16px sans-serif;padding:12px 20px;margin:8px 0 32px}' +
-    '#problem{color:#b00020;margin:8px 0 0}</style>' +
+    'label{display:block;margin:24px 0 8px}input{width:22px;height:22px;margin:0 10px 0 0;' +
+    'vertical-align:middle}#problem{color:#b00020;margin:8px 0 0}</style>' +
     '<h2>Categories</h2>' +
     '<p>Put a comma between each one, with the ones you use most first. The watch opens on ' +
     'the first, and the Up button moves to the next.</p>' +
     '<textarea id="cats" rows="4">' + escapeHtml(loadCats().join(', ')) + '</textarea>' +
+    '<label><input id="split" type="checkbox"' + (splitting() ? ' checked' : '') + '>' +
+    'Split spends with other people</label>' +
+    '<p>The watch then asks how many ways to split each one, from Personal (just you) and ' +
+    'Joint (two) up to Ten. When this is off, new spends are Personal.</p>' +
     '<p id="problem"></p><button id="save">Save</button>' +
-    '<h2>Total £' + (total / 100).toFixed(2) + '</h2>' +
-    '<textarea id="csv" rows="10" readonly>' + escapeHtml(csv) + '</textarea>' +
+    '<h2>Your total £' + pounds(total) + '</h2>' +
+    '<textarea id="csv" rows="10" readonly>' + escapeHtml(makeCsv(spends)) + '</textarea>' +
     '<button id="copy">Copy CSV</button>' +
     '<script>' + readCats.toString() + '(' + pageScript.toString() + ')();</script>';
 
@@ -118,5 +140,6 @@ Pebble.addEventListener('webviewclosed', function (e) {
   if (cats.problem) return;
   // An empty box goes back to the original list
   localStorage.setItem(CATS_KEY, JSON.stringify(cats.list));
-  Pebble.sendAppMessage({ Categories: loadCats().join(',') });
+  localStorage.setItem(SPLIT_KEY, result.split ? '1' : '0');
+  Pebble.sendAppMessage({ Categories: loadCats().join(','), Splitting: splitting() ? 1 : 0 });
 });
