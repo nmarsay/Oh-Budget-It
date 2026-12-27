@@ -3,8 +3,8 @@
 
 // The categories until the phone sends the list from its settings page. The same list is
 // in src/pkjs/index.js.
-static const char *DEFAULT_CATS[] = {"Food", "Drinks", "Transport", "Shopping",
-                                     "Bills", "Fun", "Tech", "Other"};
+static const char *DEFAULT_CATS[] = {"Groceries", "Eating out", "Transport", "Entertainment",
+                                     "Shopping", "Holidays", "Charity", "Bills", "General"};
 #define NUM_DEFAULT_CATS ((int)ARRAY_LENGTH(DEFAULT_CATS))
 #define MAX_CATS 20           // these two limits are in src/pkjs/index.js too
 #define NAME_SIZE 24          // bytes in a category's name, with the one that ends it
@@ -35,6 +35,8 @@ static const char *QUESTIONS[] = {"Where?", "What?"};
 // In the queue, a split of 0 means undo: the phone removes the spend saved at that time.
 typedef struct { int32_t time; int32_t pence; char cat[NAME_SIZE]; int32_t split; } Spend;
 typedef struct { int32_t time; int32_t pence; int32_t cat; } OldSpend;  // up to version 1.3.0
+static const char *OLD_CATS[] = {"Food", "Drinks", "Transport", "Shopping",
+                                 "Bills", "Fun", "Tech", "Other"};
 // The queue has the answers too. Spends without any are stored as just the first part.
 typedef struct { Spend spend; char answers[2][ANSWER_SIZE]; } QueuedSpend;
 
@@ -187,7 +189,7 @@ static void read_queued(int i, QueuedSpend *q) {
     persist_read_data(KEY_FIRST + i, &old, sizeof(old));
     q->spend.time = old.time;
     q->spend.pence = old.pence;
-    strncpy(q->spend.cat, DEFAULT_CATS[old.cat % NUM_DEFAULT_CATS], NAME_SIZE - 1);
+    strncpy(q->spend.cat, OLD_CATS[old.cat % (int)ARRAY_LENGTH(OLD_CATS)], NAME_SIZE - 1);
   } else persist_read_data(KEY_FIRST + i, q, sizeof(*q));
 }
 static bool write_queued(int i, const QueuedSpend *q) {
@@ -211,6 +213,15 @@ static int load_history(Spend *history) {
 static void save_history(const Spend *history, int n) {
   if (n > 0) persist_write_data(KEY_HISTORY, history, n * sizeof(Spend));
   else persist_delete(KEY_HISTORY);
+}
+// Forgets the spends up to a time, after the history was deleted on the phone
+static void clear_history(int32_t time) {
+  Spend history[MAX_HISTORY];
+  int n = load_history(history), old = 0;
+  while (old < n && history[old].time <= time) old++;
+  if (old == 0) return;
+  memmove(history, history + old, (n - old) * sizeof(Spend));
+  save_history(history, n - old);
 }
 static void add_to_history(const Spend *s) {
   Spend history[MAX_HISTORY];
@@ -642,6 +653,8 @@ static void received(DictionaryIterator *it, void *ctx) {
   for (int i = 0; i < NUM_QUESTIONS; i++) {
     if (asks[i]) persist_write_bool(KEY_FIRST_ASK + i, asks[i]->value->int32 != 0);
   }
+  Tuple *cleared = dict_find(it, MESSAGE_KEY_Cleared);
+  if (cleared) clear_history(cleared->value->int32);
   // The phone sends its latest spend, for a watch that has none in its history. If there is
   // a queue, that spend may be about to change.
   Tuple *when = dict_find(it, MESSAGE_KEY_Time), *pence = dict_find(it, MESSAGE_KEY_Amount);
@@ -683,7 +696,7 @@ int main(void) {
   app_message_register_inbox_received(received);
   app_message_register_outbox_sent(sent);
   app_message_register_outbox_failed(failed);
-  app_message_open(MAX_CATS * NAME_SIZE + 160, 256);
+  app_message_open(MAX_CATS * NAME_SIZE + 192, 256);
   window_stack_push(s_amount_win, true);
   app_event_loop();
 }

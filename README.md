@@ -16,11 +16,26 @@ If the phone isn't connected, the watch holds up to 30 spends, or undos, and sen
 
 To see your total, which counts only your share of split spends, and copy your spends as CSV, open the app's settings in the Pebble phone app. The history is stored only on the phone, so removing the app may erase it.
 
-## Changing the categories
+To erase every spend, use **Delete all spending history** at the bottom of the settings. It asks first, and it can't be undone. Categories, targets and the pay day stay.
 
-Open the app on the watch, then open its settings in the Pebble phone app. Type the categories with a comma between each one and press Save. The watch shows the list upside down: your first category is at the bottom, where the list opens, and Up moves to the next.
+## Pay day
 
-You can have up to 20 categories, with up to 23 letters in each name. Saving an empty box brings back the original list. Changing the list doesn't change spends you have already saved.
+Set your pay day in the app's settings. Each budget period runs from one pay day to the day before the next. The choices are:
+
+- Monthly on a date, which is the 1st to start with. In a month that is too short, it is the last day.
+- Monthly on the last working day, Monday to Friday. It doesn't know about bank holidays.
+- Weekly, every 2 weeks or every 4 weeks, counted from the date of any one of your pay days.
+
+## Categories and targets
+
+Open the app on the watch, then open its settings in the Pebble phone app. The table has a row for each category, with its target and what you have spent in this pay period. Only your share of split spends counts. Targets are optional, and an amount over its target turns red. Press Save when you have finished.
+
+- **Order:** press and hold ☰, then drag. The watch shows the list upside down: your first category is at the bottom, where the list opens, and Up moves to the next.
+- **Renaming** a category renames it on the spends you have already saved.
+- **Removing** a category keeps its spends, which are added up as "Other categories".
+- **Reset categories** brings back the original list. Categories that are in both lists keep their targets.
+
+You can have up to 20 categories, with up to 23 letters in each name.
 
 The original list is `DEFAULT_CATS`, in both `src/c/main.c` and `src/pkjs/index.js`.
 
