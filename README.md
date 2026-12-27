@@ -58,7 +58,7 @@ The settings page shows every spend in the layout that BudgetingApp exports, old
     Where;What;Date;Category;Type;Cost;Expense
     Tesco;Weekly shop;04/10/2026;Food;Joint;42.50;21.25
 
-`Cost` is the full price and `Expense` is your share. `Where` and `What` are empty for spends that have no answer. BudgetingApp itself only uses the types Personal and Joint. The layout is the same whatever is turned on in the settings.
+`Cost` is the full price and `Expense` is your share. `Where` and `What` are `NA` for spends that have no answer. BudgetingApp itself only uses the types Personal and Joint. The layout is the same whatever is turned on in the settings.
 
 ## The ring
 

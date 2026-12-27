@@ -133,7 +133,7 @@ function makeCsv(spends) {
   var rows = spends.slice().sort(function (a, b) { return a.t - b.t; }).map(function (s) {
     var d = new Date(s.t * 1000);
     var date = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
-    return [cell(s.where), cell(s.what), date, cell(s.c), SPLITS[(s.n || 1) - 1], pounds(s.p),
+    return [cell(s.where) || 'NA', cell(s.what) || 'NA', date, cell(s.c), SPLITS[(s.n || 1) - 1], pounds(s.p),
       pounds(share(s))].join(';');
   });
   return ['Where;What;Date;Category;Type;Cost;Expense'].concat(rows).join('\n');

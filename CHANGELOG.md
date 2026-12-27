@@ -7,6 +7,7 @@
 - Renaming a category renames it on past spends too.
 - New original categories. A list you have already saved stays as it is; Reset categories switches to the new one.
 - Delete all spending history, at the bottom of the settings.
+- Where and What are NA in the CSV for spends that have no answer.
 
 ## 1.7.0
 
