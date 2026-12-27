@@ -1,0 +1,12 @@
+#pragma once
+
+// Where everything is stored on the watch. Never reuse a number for something else: watches
+// keep what older versions stored.
+#define KEY_QUEUE 1           // which spends in the queue are waiting
+#define KEY_NUM_CATS 2
+#define KEY_SPLITTING 3       // whether to ask how a spend is split
+#define KEY_HISTORY 4         // the latest spends, for undo
+#define KEY_ASK_WHERE 5       // whether to ask each question
+#define KEY_ASK_WHAT 6
+#define KEY_FIRST_SPEND 10    // the queue, up to 39
+#define KEY_FIRST_CAT 100     // the categories' names, up to 119

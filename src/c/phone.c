@@ -1,0 +1,70 @@
+#include "phone.h"
+#include "done_screen.h"
+#include "menus.h"
+#include "settings.h"
+#include "spends.h"
+#include "storage_keys.h"
+
+static bool s_sending;
+
+void phone_send_next(void) {
+  if (s_sending || queue_count() == 0) return;
+  QueuedSpend q;
+  queue_first(&q);
+  DictionaryIterator *it;
+  if (app_message_outbox_begin(&it) != APP_MSG_OK) return;
+  if (q.spend.split == 0) {
+    dict_write_int32(it, MESSAGE_KEY_Undo, q.spend.time);
+  } else {
+    dict_write_int32(it, MESSAGE_KEY_Time, q.spend.time);
+    dict_write_int32(it, MESSAGE_KEY_Amount, q.spend.pence);
+    dict_write_cstring(it, MESSAGE_KEY_Category, q.spend.cat);
+    dict_write_int32(it, MESSAGE_KEY_Split, q.spend.split);
+    dict_write_cstring(it, MESSAGE_KEY_Where, q.answers[0]);
+    dict_write_cstring(it, MESSAGE_KEY_What, q.answers[1]);
+  }
+  s_sending = app_message_outbox_send() == APP_MSG_OK;
+}
+static void sent(DictionaryIterator *it, void *ctx) {
+  s_sending = false;
+  queue_remove_first();
+  if (queue_count() > 0) phone_send_next();
+  else done_screen_all_sent();
+}
+static void failed(DictionaryIterator *it, AppMessageResult r, void *ctx) { s_sending = false; }
+
+static void receive_setting(DictionaryIterator *it, uint32_t message_key, int key) {
+  Tuple *t = dict_find(it, message_key);
+  if (t) setting_turn(key, t->value->int32 != 0);
+}
+static void received(DictionaryIterator *it, void *ctx) {
+  Tuple *cats = dict_find(it, MESSAGE_KEY_Categories);
+  if (cats && cats->type == TUPLE_CSTRING && cats_set(cats->value->cstring)) {
+    menus_refresh_categories();
+  }
+  receive_setting(it, MESSAGE_KEY_Splitting, KEY_SPLITTING);
+  receive_setting(it, MESSAGE_KEY_AskWhere, KEY_ASK_WHERE);
+  receive_setting(it, MESSAGE_KEY_AskWhat, KEY_ASK_WHAT);
+  // When the history was last deleted on the phone
+  Tuple *cleared = dict_find(it, MESSAGE_KEY_Cleared);
+  if (cleared) history_clear(cleared->value->int32);
+  // The phone sends its latest spend, for a watch that has none in its history. If there is
+  // a queue, that spend may be about to change.
+  Tuple *when = dict_find(it, MESSAGE_KEY_Time), *pence = dict_find(it, MESSAGE_KEY_Amount);
+  Tuple *cat = dict_find(it, MESSAGE_KEY_Category), *split = dict_find(it, MESSAGE_KEY_Split);
+  if (when && pence && cat && split && queue_count() == 0 && !history_exists()) {
+    Spend s = {.time = when->value->int32, .pence = pence->value->int32,
+               .split = split->value->int32};
+    strncpy(s.cat, cat->value->cstring, NAME_SIZE - 1);
+    history_add(&s);
+  }
+  if (dict_find(it, MESSAGE_KEY_Ready)) phone_send_next();
+}
+
+void phone_open(void) {
+  app_message_register_inbox_received(received);
+  app_message_register_outbox_sent(sent);
+  app_message_register_outbox_failed(failed);
+  // Room for the longest list of categories with the other settings, and for the longest spend
+  app_message_open(MAX_CATS * NAME_SIZE + 192, 256);
+}

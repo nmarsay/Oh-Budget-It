@@ -3,6 +3,8 @@
 ## Unreleased
 
 - The original Pebble and Pebble Steel are no longer supported. They have little memory and no microphone.
+- Spends waiting for the phone are sent with far less work by the watch.
+- The code is split into smaller files. The README lists them.
 
 ## 1.8.0
 

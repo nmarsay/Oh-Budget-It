@@ -8,9 +8,9 @@ A manual budgeting app for Pebble watches, designed on the Round 2. Record an am
 2. Set the pence, then press Select.
 3. Pick a category. The list opens at the bottom, so keep pressing Up to move through it. The spend is saved and sent to the phone.
 
-To remove the last spend, press Select twice on 0.00 to open the menu and pick **Undo last**. It shows the spend, then Select removes it and Back cancels. You can go back one spend at a time. The watch remembers the last 7, and gets older ones from the phone if it is connected. To add an option to that menu, add it to `OPTIONS` in `src/c/main.c`.
+To remove the last spend, press Select twice on 0.00 to open the menu and pick **Undo last**. It shows the spend, then Select removes it and Back cancels. You can go back one spend at a time. The watch remembers the last 7, and gets older ones from the phone if it is connected. To add an option to that menu, add it to `OPTIONS` in `src/c/menus.c`.
 
-Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and goes faster for bigger amounts. The speeds are in `hold_speed` in `src/c/main.c`.
+Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and goes faster for bigger amounts. The speeds are in `hold_speed` in `src/c/amount_screen.c`.
 
 If the phone isn't connected, the watch holds up to 30 spends, or undos, and sends them the next time the app is opened with the phone connected.
 
@@ -37,7 +37,7 @@ Open the app on the watch, then open its settings in the Pebble phone app. The t
 
 You can have up to 20 categories, with up to 23 letters in each name.
 
-The original list is `DEFAULT_CATS`, in both `src/c/main.c` and `src/pkjs/index.js`.
+The original list is `DEFAULT_CATS`, in both `src/c/settings.c` and `src/pkjs/settings.js`.
 
 ## Splitting spends
 
@@ -72,11 +72,33 @@ The other watches have only been tested in the emulator. To stop supporting one,
 
 ## Text size
 
-Everything except the amount follows the watch's setting in Settings > Display > Text Size. On the Round 2, the category list uses the same row sizes as the watch's app menu, and the same text size except on Larger, where it is one step bigger. The sizes are in the `TEXT_SMALL`, `TEXT_MEDIUM` and `TEXT_LARGE` lists in `src/c/main.c`.
+Everything except the amount follows the watch's setting in Settings > Display > Text Size. On the Round 2, the category list uses the same row sizes as the watch's app menu, and the same text size except on Larger, where it is one step bigger. The sizes are in the `TEXT_SMALL`, `TEXT_MEDIUM` and `TEXT_LARGE` lists in `src/c/text.c`.
 
 ## The icon
 
 `design/icon.svg` is the drawing, made in Inkscape. After changing it, export the page as a 25 x 25 PNG with antialiasing off to `resources/images/icon.png`.
+
+## How the code is organised
+
+The watch's code is in `src/c`:
+
+| File | What it does |
+|---|---|
+| `main.c` | Starts everything |
+| `amount_screen.c` | The first screen: buttons for the pounds and pence |
+| `amount_view.c` | Draws the amount and its ring |
+| `menus.c` | The category, split and options lists |
+| `ask_screen.c` | The spoken Where and What |
+| `undo_screen.c` | Undo last |
+| `done_screen.c` | The last screen, which says what happened |
+| `new_spend.c` | The spend being entered, and saving it |
+| `spends.c` | Spends stored on the watch: the queue for the phone, and the history for undo |
+| `settings.c` | The watch's copy of the settings |
+| `storage_keys.h` | Where each thing is stored on the watch |
+| `phone.c` | Messages to and from the phone |
+| `list.c`, `text.c`, `screens.c` | Shared by the screens: lists, fitting text, and closing screens |
+
+The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `settings.js` (settings, pay periods and checks) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
 
 ## Building
 
