@@ -265,7 +265,6 @@ static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) {
   return taller ? s_sizes->selected_height : s_sizes->row_height;
 }
 
-
 static int row_indent(int width) { return PBL_IF_ROUND_ELSE(width / 10, width / 20); }
 
 // Left-aligned like the watch's own menu, which follows the curve of a round screen

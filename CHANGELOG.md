@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Set your own categories in the app's settings on the phone.
+- The category list opens at the bottom, so you can carry on pressing Up after setting the amount.
+
 ## 1.3.0
 
 - The app adapts to every Pebble screen: round, rectangular, colour, and black and white.

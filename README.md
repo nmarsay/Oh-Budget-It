@@ -6,7 +6,7 @@ A manual budgeting app for Pebble watches, designed on the Round 2. Record an am
 
 1. Set the pounds with Up/Down, then press Select.
 2. Set the pence, then press Select.
-3. Pick a category. The spend is saved and sent to the phone.
+3. Pick a category. The list opens at the bottom, so keep pressing Up to move through it. The spend is saved and sent to the phone.
 
 Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and goes faster for bigger amounts. The speeds are in `hold_speed` in `src/c/main.c`.
 
@@ -16,7 +16,11 @@ To see your total and copy your spends as CSV, open the app's settings in the Pe
 
 ## Changing the categories
 
-Edit the `CATS` list at the top of `src/c/main.c`.
+Open the app on the watch, then open its settings in the Pebble phone app. Type the categories with a comma between each one and press Save. The watch shows the list upside down: your first category is at the bottom, where the list opens, and Up moves to the next.
+
+You can have up to 20 categories, with up to 23 letters in each name. Saving an empty box brings back the original list. Changing the list doesn't change spends you have already saved.
+
+The original list is `DEFAULT_CATS`, in both `src/c/main.c` and `src/pkjs/index.js`.
 
 ## The ring
 
