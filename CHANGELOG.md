@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.1
 
 - The original Pebble and Pebble Steel are no longer supported. They have little memory and no microphone.
 - Spends waiting for the phone are sent with far less work by the watch.
