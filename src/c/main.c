@@ -9,14 +9,14 @@ static const char *CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
 #define MAX_POUNDS 9999
 #define HOLD_FAST_MS 2000     // how long to hold a button before it speeds up
-#define ROW_INDENT 26         // category list
 #define KEY_COUNT 1
 #define KEY_FIRST 10
 
 typedef struct { int32_t time; int32_t pence; int32_t cat; } Spend;
 
 // Text sizes for the watch's Text Size setting. The amount itself stays the same.
-// The category list has the row heights of the watch's own app menu.
+// The category list has the row heights of the Round 2's own app menu. Text that is too
+// wide for a smaller screen steps down a size; see fit_font().
 typedef struct { const char *key; int height; } Font;
 typedef struct { Font title, hint, row, done; int selected_height, row_height; } TextSizes;
 static const TextSizes TEXT_SMALL = {
@@ -37,16 +37,41 @@ static const TextSizes TEXT_LARGE = {
 static const TextSizes *s_sizes;
 static Font s_row_font;
 
+// Sizes to step down through
+static const Font BOLD_FONTS[] = {
+  {FONT_KEY_BITHAM_42_BOLD, 42}, {FONT_KEY_GOTHIC_28_BOLD, 28}, {FONT_KEY_GOTHIC_24_BOLD, 24},
+  {FONT_KEY_GOTHIC_18_BOLD, 18}, {FONT_KEY_GOTHIC_14_BOLD, 14}};
+static const Font PLAIN_FONTS[] = {
+  {FONT_KEY_GOTHIC_24, 24}, {FONT_KEY_GOTHIC_18, 18}, {FONT_KEY_GOTHIC_14, 14}};
+
 static Font usable_font(Font font, Font spare) {
   GSize size = graphics_text_layout_get_content_size("A", fonts_get_system_font(font.key),
       GRect(0, 0, 100, 100), GTextOverflowModeWordWrap, GTextAlignmentLeft);
   return size.h < font.height ? spare : font;
 }
 
-// The Round 2 reports its Small, Medium and Large settings one step up
-static const TextSizes *sizes_for(PreferredContentSize size) {
-  if (size >= PreferredContentSizeExtraLarge) return &TEXT_LARGE;
-  if (size == PreferredContentSizeLarge) return &TEXT_MEDIUM;
+static int text_width(const char *text, Font font) {
+  return graphics_text_layout_get_content_size(text, fonts_get_system_font(font.key),
+      GRect(0, 0, 500, 60), GTextOverflowModeWordWrap, GTextAlignmentLeft).w;
+}
+
+// The first font, from this one down, in which the text is no wider than the space
+static Font fit_font(Font font, const Font *smaller, int count, const char *text, int space) {
+  for (int i = 0; i < count && text_width(text, font) > space; i++) {
+    if (smaller[i].height < font.height) font = smaller[i];
+  }
+  return font;
+}
+#define FIT_BOLD(font, text, space) \
+  fit_font(font, BOLD_FONTS, ARRAY_LENGTH(BOLD_FONTS), text, space)
+#define FIT_PLAIN(font, text, space) \
+  fit_font(font, PLAIN_FONTS, ARRAY_LENGTH(PLAIN_FONTS), text, space)
+
+// The Time 2 and Round 2 report their Small, Medium and Large settings one step up
+static const TextSizes *sizes_for(PreferredContentSize size, int screen_width) {
+  int step = (int)size - (screen_width >= 200 ? 1 : 0);
+  if (step >= (int)PreferredContentSizeLarge) return &TEXT_LARGE;
+  if (step == (int)PreferredContentSizeMedium) return &TEXT_MEDIUM;
   return &TEXT_SMALL;
 }
 
@@ -160,10 +185,12 @@ static void clicks(void *ctx) {
 
 static uint16_t rows(MenuLayer *m, uint16_t s, void *c) { return NUM_CATS; }
 static int16_t row_height(MenuLayer *m, MenuIndex *i, void *c) {
-  return menu_layer_is_index_selected(m, i) ? s_sizes->selected_height : s_sizes->row_height;
+  // On round screens the selected row, which stays in the middle, is taller
+  bool taller = PBL_IF_ROUND_ELSE(menu_layer_is_index_selected(m, i), false);
+  return taller ? s_sizes->selected_height : s_sizes->row_height;
 }
 
-// How far in from the left the round screen starts, at a distance from its middle
+// How far in from the left a circle starts, at a distance from its middle
 static int curve_inset(int radius, int from_middle) {
   int x = 0;
   while (x < radius &&
@@ -171,12 +198,17 @@ static int curve_inset(int radius, int from_middle) {
   return x;
 }
 
-// Left-aligned along the curve of the screen, like the watch's own menu.
+static int row_indent(int width) { return PBL_IF_ROUND_ELSE(width / 10, width / 20); }
+
+// Left-aligned like the watch's own menu, which follows the curve of a round screen
 static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
   GSize size = layer_get_bounds(cell).size;
+  int x = row_indent(size.w);
+#ifdef PBL_ROUND
   int radius = size.w / 2;
   int row_middle = layer_convert_point_to_screen(cell, GPoint(0, size.h / 2)).y;
-  int x = ROW_INDENT + curve_inset(radius, abs(row_middle - radius));
+  x += curve_inset(radius, abs(row_middle - radius));
+#endif
   graphics_context_set_text_color(
       g, menu_cell_layer_is_highlighted(cell) ? amount_view_text_color() : GColorBlack);
   graphics_draw_text(g, CATS[i->row], fonts_get_system_font(s_row_font.key),
@@ -217,16 +249,19 @@ static void amount_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   int mid = layer_get_bounds(root).size.h / 2;
   layer_add_child(root, amount_view_create(layer_get_bounds(root)));
-  s_title = label(root, mid - 59, 1, s_sizes->title);
-  s_hint = label(root, mid + 51, 1, s_sizes->hint);
+  int radius = amount_view_scale(102), title_y = amount_view_scale(59), hint_y = amount_view_scale(51);
+  int title_space = 2 * (radius - curve_inset(radius, title_y));
+  int hint_space = 2 * (radius - curve_inset(radius, hint_y));
+  s_title = label(root, mid - title_y, 1, FIT_BOLD(s_sizes->title, "Pounds", title_space));
+  s_hint = label(root, mid + hint_y, 1, FIT_PLAIN(s_sizes->hint, "Select: category", hint_space));
   show_amount();
 }
 static void cat_load(Window *w) {
   Layer *root = window_get_root_layer(w);
-  // Only as tall as the rows that fit whole, like the watch's own menu
+  // On round screens, only as tall as the rows that fit whole, like the watch's own menu
   GRect frame = layer_get_bounds(root);
   int spare = frame.size.h - s_sizes->selected_height;
-  int margin = spare % (2 * s_sizes->row_height) / 2;
+  int margin = PBL_IF_ROUND_ELSE(spare % (2 * s_sizes->row_height) / 2, 0);
   if (s_menu) menu_layer_destroy(s_menu);  // left from an earlier visit
   s_menu = menu_layer_create(grect_inset(frame, GEdgeInsets(margin, 0)));
   menu_layer_set_callbacks(s_menu, NULL, (MenuLayerCallbacks){
@@ -239,16 +274,33 @@ static void cat_load(Window *w) {
 }
 static void done_load(Window *w) {
   Layer *root = window_get_root_layer(w);
-  // Three lines, with the second in the middle of the screen
-  int mid = layer_get_bounds(root).size.h / 2;
+  GSize size = layer_get_bounds(root).size;
+  int mid = size.h / 2;
+  // The text is always three lines. Shrink it until each of them fits.
+  char line[32];
+  const char *start = s_done_buf;
+  for (int i = 0; i < 3; i++) {
+    int length = 0;
+    while (start[length] && start[length] != '\n' && length < (int)sizeof(line) - 1) length++;
+    memcpy(line, start, length);
+    line[length] = '\0';
+    start += length + 1;
+    int inset = i == 1 ? 0 : PBL_IF_ROUND_ELSE(curve_inset(size.w / 2, s_done_font.height), 0);
+    s_done_font = FIT_BOLD(s_done_font, line, size.w - 2 * inset - 4);
+  }
+  // The second line goes in the middle of the screen
   s_done = label(root, mid - s_done_font.height, 3, s_done_font);
   text_layer_set_text(s_done, s_done_buf);
 }
 
 int main(void) {
-  s_sizes = sizes_for(preferred_content_size());
-  s_row_font = usable_font(s_sizes->row, s_sizes->title);
   s_amount_win = window_create();
+  int width = layer_get_bounds(window_get_root_layer(s_amount_win)).size.w;
+  s_sizes = sizes_for(preferred_content_size(), width);
+  s_row_font = usable_font(s_sizes->row, s_sizes->title);
+  for (int i = 0; i < NUM_CATS; i++) {
+    s_row_font = FIT_BOLD(s_row_font, CATS[i], width - 2 * row_indent(width));
+  }
   s_cat_win = window_create();
   s_done_win = window_create();
   window_set_window_handlers(s_amount_win, (WindowHandlers){.load = amount_load});

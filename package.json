@@ -9,7 +9,7 @@
     "uuid": "7c1e9a52-4b3d-4f8a-9c61-2d5e8b0a3f17",
     "sdkVersion": "3",
     "enableMultiJS": true,
-    "targetPlatforms": ["gabbro"],
+    "targetPlatforms": ["aplite", "basalt", "chalk", "diorite", "emery", "flint", "gabbro"],
     "watchapp": { "watchface": false },
     "capabilities": ["configurable"],
     "messageKeys": ["Time", "Amount", "Category", "Ready"],

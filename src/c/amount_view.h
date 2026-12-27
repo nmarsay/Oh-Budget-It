@@ -6,6 +6,9 @@
 
 Layer *amount_view_create(GRect frame);
 
+// Converts a size on the Round 2 to one for this screen. Call it after creating the view.
+int amount_view_scale(int size);
+
 // Show a new amount. The highlight box sits on the pence or the pounds.
 void amount_view_set(int pounds, int pence, bool editing_pence);
 
