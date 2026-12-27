@@ -12,7 +12,7 @@
     "targetPlatforms": ["aplite", "basalt", "chalk", "diorite", "emery", "flint", "gabbro"],
     "watchapp": { "watchface": false },
     "capabilities": ["configurable"],
-    "messageKeys": ["Time", "Amount", "Category", "Ready"],
+    "messageKeys": ["Time", "Amount", "Category", "Ready", "Categories"],
     "resources": {
       "media": [
         { "type": "bitmap", "name": "IMAGE_MENU_ICON", "file": "images/icon.png", "menuIcon": true }
