@@ -422,8 +422,7 @@ Pebble.addEventListener('showConfiguration', function () {
     checkbox('where', WHERE_KEY, 'Ask where I spent it') +
     checkbox('what', WHAT_KEY, 'Ask what I bought') +
     '<p>You say the answers to the watch, or skip them. The phone app sends your voice over the ' +
-    'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask. The ' +
-    'first Pebble and Pebble Steel have no microphone, so they never ask.</p>' +
+    'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p>' +
     '<p id="problem"></p><button id="save">Save</button>' +
     '<h2>All your spends</h2><p>Your total since you started: £' + pounds(total) + '</p>' +
     '<textarea id="csv" rows="10" readonly>' + escapeHtml(makeCsv(spends)) + '</textarea>' +

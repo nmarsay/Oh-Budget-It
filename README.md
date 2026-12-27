@@ -49,7 +49,7 @@ When it is off, new spends are Personal. Spends you have already split stay spli
 
 Turn on **Ask where I spent it**, **Ask what I bought**, or both, in the app's settings. The watch then asks after the category (and the split): press Select and say the answer, or Down to skip it. Answers can be up to 63 letters.
 
-The watch's own voice service turns the speech into text. The phone app sends the recording over the internet to do that. If the phone isn't connected, the watch saves the spend without asking. The first Pebble and Pebble Steel have no microphone, so they never ask.
+The watch's own voice service turns the speech into text. The phone app sends the recording over the internet to do that. If the phone isn't connected, the watch saves the spend without asking.
 
 ## The CSV
 
@@ -66,7 +66,7 @@ The ring fills as the amount goes up, then empties and changes colour at 1, 10, 
 
 ## Other watches
 
-The app builds for every Pebble. Sizes in the code are for the Round 2 (`gabbro`), and `amount_view_scale()` converts them for other screens, so use it for any new layout. Text that is too wide for a screen steps down a size.
+The app builds for every Pebble except the original and the Pebble Steel (`aplite`), which have little memory and no microphone. Version 1.8.0 was the last to support them. Sizes in the code are for the Round 2 (`gabbro`), and `amount_view_scale()` converts them for other screens, so use it for any new layout. Text that is too wide for a screen steps down a size.
 
 The other watches have only been tested in the emulator. To stop supporting one, remove it from `targetPlatforms` in `package.json`.
 

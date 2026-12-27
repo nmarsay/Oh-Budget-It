@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The original Pebble and Pebble Steel are no longer supported. They have little memory and no microphone.
+
 ## 1.8.0
 
 - Set your pay day in the app's settings: monthly, weekly, every 2 weeks or every 4 weeks. Budget periods run from one pay day to the next.

@@ -409,7 +409,7 @@ static int s_question;  // the one being answered
 static TextLayer *s_ask_text[2][3];
 
 // Asks the first question, from this one on, that is turned on in the settings. After the
-// last one it saves the spend. Without a microphone or the phone it saves it straight away.
+// last one it saves the spend. Without the phone it saves it straight away.
 static void ask_from(int i);
 
 static void heard(DictationSession *d, DictationSessionStatus status, char *text, void *ctx) {
@@ -427,9 +427,7 @@ static void heard(DictationSession *d, DictationSessionStatus status, char *text
   ask_from(s_question + 1);
 }
 static bool can_listen(void) {
-#ifdef PBL_MICROPHONE
   if (!s_dictation) s_dictation = dictation_session_create(0, heard, NULL);
-#endif
   return s_dictation != NULL;
 }
 static void ask_from(int i) {
@@ -446,12 +444,10 @@ static void start_asking(int split) {
 // there is nothing to pass on, and passes the window instead
 static int question_number(void *c) { return (const char **)c - QUESTIONS; }
 static void ask_speak(ClickRecognizerRef r, void *c) {
-#ifdef PBL_MICROPHONE
   s_question = question_number(c);
   if (dictation_session_start(s_dictation) != DictationSessionStatusSuccess) {
     text_layer_set_text(s_ask_text[s_question][1], "Can't listen");
   }
-#endif
 }
 static void ask_skip(ClickRecognizerRef r, void *c) {
   int i = question_number(c);
