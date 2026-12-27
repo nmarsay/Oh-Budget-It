@@ -595,7 +595,8 @@ static void ask_load(Window *w) {
   GSize size = layer_get_bounds(root).size;
   int hint = s_sizes->hint.height;
   Space space = {.width = size.w, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0), .from_middle = hint};
-  Font font = fit_bold(s_sizes->done, QUESTIONS[i], space);
+  Font font = s_sizes->done;  // the same for every question
+  for (int j = 0; j < NUM_QUESTIONS; j++) font = fit_bold(font, QUESTIONS[j], space);
   s_ask_text[i][0] = label(root, size.h / 2 - hint, 1, font);
   text_layer_set_text(s_ask_text[i][0], QUESTIONS[i]);
   int first = font.height / 2;
