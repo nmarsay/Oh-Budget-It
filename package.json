@@ -5,8 +5,8 @@
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Oh Budget It!",
-    "uuid": "7c1e9a52-4b3d-4f8a-9c61-2d5e8b0a3f17",
+    "displayName": "Budget Beta",
+    "uuid": "d03bb377-7149-4e8c-ab44-8163421330ff",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": ["basalt", "chalk", "diorite", "emery", "flint", "gabbro"],
