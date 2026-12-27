@@ -1,6 +1,8 @@
 var KEY = 'spends';
 var CATS_KEY = 'categories';
 var SPLIT_KEY = 'splitting';
+var WHERE_KEY = 'askWhere';
+var WHAT_KEY = 'askWhat';
 
 // The Type column in the CSV: how many ways a spend is split, counting from one. The first
 // two are the names BudgetingApp uses. The same list is in src/c/main.c.
@@ -49,7 +51,23 @@ function escapeHtml(text) {
     .replace(/"/g, '&quot;');
 }
 
-function splitting() { return localStorage.getItem(SPLIT_KEY) === '1'; }
+function isOn(key) { return localStorage.getItem(key) === '1'; }
+function turn(key, on) { localStorage.setItem(key, on ? '1' : '0'); }
+
+// The settings, as a message for the watch
+function settings() {
+  return {
+    Categories: loadCats().join(','),
+    Splitting: isOn(SPLIT_KEY) ? 1 : 0,
+    AskWhere: isOn(WHERE_KEY) ? 1 : 0,
+    AskWhat: isOn(WHAT_KEY) ? 1 : 0
+  };
+}
+
+// Speech comes back as a sentence, so it can have a full stop at the end
+function tidy(answer) { return (answer || '').replace(/\s+/g, ' ').trim().replace(/\.$/, ''); }
+// A semicolon would start a new column
+function cell(text) { return (text || '').replace(/;/g, ','); }
 
 // Your share in pence, to the nearest penny. Spends saved before version 1.5.0 have no split.
 function share(spend) { return Math.round(spend.p / (spend.n || 1)); }
@@ -60,8 +78,7 @@ function makeCsv(spends) {
   var rows = spends.slice().sort(function (a, b) { return a.t - b.t; }).map(function (s) {
     var d = new Date(s.t * 1000);
     var date = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
-    // The watch doesn't ask where or what, so those two are empty
-    return ['', '', date, s.c.replace(/;/g, ','), SPLITS[(s.n || 1) - 1], pounds(s.p),
+    return [cell(s.where), cell(s.what), date, cell(s.c), SPLITS[(s.n || 1) - 1], pounds(s.p),
       pounds(share(s))].join(';');
   });
   return ['Where;What;Date;Category;Type;Cost;Expense'].concat(rows).join('\n');
@@ -69,7 +86,8 @@ function makeCsv(spends) {
 
 // The watch keeps its own copy of the settings, so it gets them each time the app opens
 Pebble.addEventListener('ready', function () {
-  var message = { Ready: 1, Categories: loadCats().join(','), Splitting: splitting() ? 1 : 0 };
+  var message = settings();
+  message.Ready = 1;
   // The latest spend, so the watch can undo it even if it was saved by an older version
   var last = load().sort(function (a, b) { return a.t - b.t; }).pop();
   if (last) {
@@ -91,7 +109,8 @@ Pebble.addEventListener('appmessage', function (e) {
   var list = load();
   var dup = list.some(function (s) { return s.t === p.Time; });
   if (!dup) {
-    list.push({ t: p.Time, p: p.Amount, c: p.Category, n: p.Split || 1 });
+    list.push({ t: p.Time, p: p.Amount, c: p.Category, n: p.Split || 1,
+      where: tidy(p.Where), what: tidy(p.What) });
     save(list);
   }
 });
@@ -106,13 +125,19 @@ function pageScript() {
     // The emulator gives an address to go back to; the phone app watches for pebblejs://close
     var back = location.href.match(/[?&]return_to=([^&#]*)/);
     location.href = (back ? decodeURIComponent(back[1]) : 'pebblejs://close#') +
-      encodeURIComponent(JSON.stringify({ cats: cats.list, split: el('split').checked }));
+      encodeURIComponent(JSON.stringify({ cats: cats.list, split: el('split').checked,
+        where: el('where').checked, what: el('what').checked }));
   };
   el('copy').onclick = function () {
     el('csv').select();
     document.execCommand('copy');
     el('copy').textContent = 'Copied';
   };
+}
+
+function checkbox(id, key, text) {
+  return '<label><input id="' + id + '" type="checkbox"' + (isOn(key) ? ' checked' : '') + '>' +
+    text + '</label>';
 }
 
 Pebble.addEventListener('showConfiguration', function () {
@@ -130,10 +155,14 @@ Pebble.addEventListener('showConfiguration', function () {
     '<p>Put a comma between each one, with the ones you use most first. The watch opens on ' +
     'the first, and the Up button moves to the next.</p>' +
     '<textarea id="cats" rows="4">' + escapeHtml(loadCats().join(', ')) + '</textarea>' +
-    '<label><input id="split" type="checkbox"' + (splitting() ? ' checked' : '') + '>' +
-    'Split spends with other people</label>' +
+    checkbox('split', SPLIT_KEY, 'Split spends with other people') +
     '<p>The watch then asks how many ways to split each one, from Personal (just you) and ' +
     'Joint (two) up to Ten ways. When this is off, new spends are Personal.</p>' +
+    checkbox('where', WHERE_KEY, 'Ask where I spent it') +
+    checkbox('what', WHAT_KEY, 'Ask what I bought') +
+    '<p>You say the answers to the watch, or skip them. The phone app sends your voice over the ' +
+    'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask. The ' +
+    'first Pebble and Pebble Steel have no microphone, so they never ask.</p>' +
     '<p id="problem"></p><button id="save">Save</button>' +
     '<h2>Your total £' + pounds(total) + '</h2>' +
     '<textarea id="csv" rows="10" readonly>' + escapeHtml(makeCsv(spends)) + '</textarea>' +
@@ -154,6 +183,8 @@ Pebble.addEventListener('webviewclosed', function (e) {
   if (cats.problem) return;
   // An empty box goes back to the original list
   localStorage.setItem(CATS_KEY, JSON.stringify(cats.list));
-  localStorage.setItem(SPLIT_KEY, result.split ? '1' : '0');
-  Pebble.sendAppMessage({ Categories: loadCats().join(','), Splitting: splitting() ? 1 : 0 });
+  turn(SPLIT_KEY, result.split);
+  turn(WHERE_KEY, result.where);
+  turn(WHAT_KEY, result.what);
+  Pebble.sendAppMessage(settings());
 });

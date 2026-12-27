@@ -13,6 +13,11 @@ static const char *DEFAULT_CATS[] = {"Food", "Drinks", "Transport", "Shopping",
 static const char *SPLITS[] = {"Personal", "Joint", "Three ways", "Four ways", "Five ways",
                                "Six ways", "Seven ways", "Eight ways", "Nine ways", "Ten ways"};
 
+// What can be asked about a spend, and answered by speaking to the watch
+static const char *QUESTIONS[] = {"Where?", "What?"};
+#define NUM_QUESTIONS ((int)ARRAY_LENGTH(QUESTIONS))
+#define ANSWER_SIZE 64        // bytes in an answer, with the one that ends it
+
 #define MAX_QUEUE 30          // spends held on the watch until the phone gets them
 #define MAX_HISTORY 7         // spends that can be undone. One key holds up to 256 bytes.
 #define MAX_POUNDS 9999
@@ -21,6 +26,7 @@ static const char *SPLITS[] = {"Personal", "Joint", "Three ways", "Four ways", "
 #define KEY_NUM_CATS 2
 #define KEY_SPLITTING 3       // whether to ask how a spend is split
 #define KEY_HISTORY 4         // the latest spends, for undo
+#define KEY_FIRST_ASK 5       // whether to ask each question
 #define KEY_FIRST 10          // the queue of spends
 #define KEY_FIRST_CAT 100
 
@@ -29,6 +35,8 @@ static const char *SPLITS[] = {"Personal", "Joint", "Three ways", "Four ways", "
 // In the queue, a split of 0 means undo: the phone removes the spend saved at that time.
 typedef struct { int32_t time; int32_t pence; char cat[NAME_SIZE]; int32_t split; } Spend;
 typedef struct { int32_t time; int32_t pence; int32_t cat; } OldSpend;  // up to version 1.3.0
+// The queue has the answers too. Spends without any are stored as just the first part.
+typedef struct { Spend spend; char answers[2][ANSWER_SIZE]; } QueuedSpend;
 
 // Text sizes for the watch's Text Size setting. The amount itself stays the same.
 // The category list has the row heights of the Round 2's own app menu. Text that is too
@@ -112,6 +120,7 @@ static int text_top(int middle, Font font) { return middle - font.height * 16 / 
 
 static Window *s_amount_win, *s_cat_win, *s_split_win, *s_done_win;
 static Window *s_menu_win, *s_undo_win;
+static Window *s_ask_wins[2];  // one for each question
 static TextLayer *s_title, *s_hint, *s_done;
 // A list to pick from. It is upside down on the watch: the first item is at the bottom, where
 // the list opens, so the Up button that raised the amount carries on to the next item.
@@ -171,26 +180,27 @@ static bool set_cats(const char *text) {
 
 static int queue_count(void) { return persist_read_int(KEY_COUNT); }
 
-static void read_spend(int i, Spend *s) {
+static void read_queued(int i, QueuedSpend *q) {
+  *q = (QueuedSpend){.spend = {.split = 1}};
   if (persist_get_size(KEY_FIRST + i) == (int)sizeof(OldSpend)) {
     OldSpend old;
     persist_read_data(KEY_FIRST + i, &old, sizeof(old));
-    *s = (Spend){.time = old.time, .pence = old.pence, .split = 1};
-    strncpy(s->cat, DEFAULT_CATS[old.cat % NUM_DEFAULT_CATS], NAME_SIZE - 1);
-  } else {
-    *s = (Spend){.split = 1};
-    persist_read_data(KEY_FIRST + i, s, sizeof(*s));
-  }
+    q->spend.time = old.time;
+    q->spend.pence = old.pence;
+    strncpy(q->spend.cat, DEFAULT_CATS[old.cat % NUM_DEFAULT_CATS], NAME_SIZE - 1);
+  } else persist_read_data(KEY_FIRST + i, q, sizeof(*q));
+}
+static bool write_queued(int i, const QueuedSpend *q) {
+  int size = q->answers[0][0] || q->answers[1][0] ? sizeof(*q) : sizeof(q->spend);
+  return persist_write_data(KEY_FIRST + i, q, size) == size;
 }
 
-static bool add_to_queue(const Spend *s) {
+static bool add_to_queue(const QueuedSpend *q) {
   int n = queue_count();
-  if (n >= MAX_QUEUE) return false;
-  if (persist_write_data(KEY_FIRST + n, s, sizeof(*s)) != (int)sizeof(*s)) return false;
+  if (n >= MAX_QUEUE || !write_queued(n, q)) return false;
   persist_write_int(KEY_COUNT, n + 1);
   return true;
 }
-
 // The history is oldest first. Returns how many spends it holds.
 static int load_history(Spend *history) {
   int size = persist_get_size(KEY_HISTORY);
@@ -214,8 +224,9 @@ static void quit(void *data) { window_stack_pop_all(false); }
 
 static void send_next(void) {
   if (s_sending || queue_count() == 0) return;
-  Spend s;
-  read_spend(0, &s);
+  QueuedSpend q;
+  read_queued(0, &q);
+  Spend s = q.spend;
   DictionaryIterator *it;
   if (app_message_outbox_begin(&it) != APP_MSG_OK) return;
   if (s.split == 0) {
@@ -225,6 +236,8 @@ static void send_next(void) {
     dict_write_int32(it, MESSAGE_KEY_Amount, s.pence);
     dict_write_cstring(it, MESSAGE_KEY_Category, s.cat);
     dict_write_int32(it, MESSAGE_KEY_Split, s.split);
+    dict_write_cstring(it, MESSAGE_KEY_Where, q.answers[0]);
+    dict_write_cstring(it, MESSAGE_KEY_What, q.answers[1]);
   }
   s_sending = app_message_outbox_send() == APP_MSG_OK;
 }
@@ -233,9 +246,9 @@ static void sent(DictionaryIterator *it, void *ctx) {
   s_sending = false;
   int n = queue_count();
   for (int i = 1; i < n; i++) {
-    Spend s;
-    read_spend(i, &s);
-    persist_write_data(KEY_FIRST + i - 1, &s, sizeof(s));
+    QueuedSpend q;
+    read_queued(i, &q);
+    write_queued(i - 1, &q);
   }
   if (n > 0) persist_write_int(KEY_COUNT, n - 1);
   if (n > 1) send_next();
@@ -343,7 +356,10 @@ static void pick_row(MenuLayer *m, MenuIndex *i, void *c) {
   list->pick(item_in_row(list, i->row));
 }
 
-static char s_cat[NAME_SIZE];  // the category picked for this spend
+// What has been picked and said for this spend
+static char s_cat[NAME_SIZE];
+static int s_split;
+static char s_answers[2][ANSWER_SIZE];
 
 static void close_window(Window *w) {
   if (window_stack_contains_window(w)) window_stack_remove(w, false);
@@ -353,6 +369,7 @@ static void show_done(bool ok) {
   s_done_font = ok ? s_sizes->done : s_sizes->title;  // the longer message needs the room
   // Push first: the system closes an app whose window stack is empty
   window_stack_push(s_done_win, true);
+  for (int i = 0; i < NUM_QUESTIONS; i++) close_window(s_ask_wins[i]);
   close_window(s_split_win);
   close_window(s_cat_win);
   close_window(s_undo_win);
@@ -361,17 +378,74 @@ static void show_done(bool ok) {
   s_exit_timer = app_timer_register(5000, quit, NULL);
   send_next();
 }
-static void save_spend(int split) {
-  Spend s = {.time = time(NULL), .pence = s_pounds * 100 + s_pence, .split = split};
-  strncpy(s.cat, s_cat, NAME_SIZE - 1);
-  bool ok = add_to_queue(&s);
+static void save_spend(void) {
+  int pence = s_pounds * 100 + s_pence, split = s_split;
+  QueuedSpend q = {.spend = {.time = time(NULL), .pence = pence, .split = split}};
+  strncpy(q.spend.cat, s_cat, NAME_SIZE - 1);
+  memcpy(q.answers, s_answers, sizeof(q.answers));
+  bool ok = add_to_queue(&q);
   if (ok) {
-    add_to_history(&s);
-    int share = (int)(s.pence + split / 2) / split;  // to the nearest penny
+    add_to_history(&q.spend);
+    int share = (pence + split / 2) / split;  // to the nearest penny
     snprintf(s_done_buf, sizeof(s_done_buf), "%s\n£%d.%02d\n%s",
              split > 1 ? "Your share" : "Saved", share / 100, share % 100, s_cat);
   } else snprintf(s_done_buf, sizeof(s_done_buf), "NOT saved\nWatch is full.\nOpen phone app");
   show_done(ok);
+}
+
+static DictationSession *s_dictation;
+static int s_question;  // the one being answered
+static TextLayer *s_ask_text[2][3];
+
+// Asks the first question, from this one on, that is turned on in the settings. After the
+// last one it saves the spend. Without a microphone or the phone it saves it straight away.
+static void ask_from(int i);
+
+static void heard(DictationSession *d, DictationSessionStatus status, char *text, void *ctx) {
+  // If it didn't work, the watch has said why and the question is still on the screen
+  if (status != DictationSessionStatusSuccess) return;
+  char *answer = s_answers[s_question];
+  strncpy(answer, text, ANSWER_SIZE - 1);
+  if (strlen(text) >= ANSWER_SIZE) {
+    // Don't leave part of a letter that takes up more than one byte
+    int n = ANSWER_SIZE - 1;
+    while (n > 0 && (answer[n - 1] & 0xC0) == 0x80) n--;
+    if (n > 0 && (answer[n - 1] & 0x80)) n--;
+    answer[n] = '\0';
+  }
+  ask_from(s_question + 1);
+}
+static bool can_listen(void) {
+#ifdef PBL_MICROPHONE
+  if (!s_dictation) s_dictation = dictation_session_create(0, heard, NULL);
+#endif
+  return s_dictation != NULL;
+}
+static void ask_from(int i) {
+  while (i < NUM_QUESTIONS && !persist_read_bool(KEY_FIRST_ASK + i)) i++;
+  if (i < NUM_QUESTIONS && can_listen()) window_stack_push(s_ask_wins[i], true);
+  else save_spend();
+}
+static void start_asking(int split) {
+  s_split = split;
+  memset(s_answers, 0, sizeof(s_answers));
+  ask_from(0);
+}
+static void ask_speak(ClickRecognizerRef r, void *c) {
+#ifdef PBL_MICROPHONE
+  s_question = (int)c;
+  if (dictation_session_start(s_dictation) != DictationSessionStatusSuccess) {
+    text_layer_set_text(s_ask_text[s_question][1], "Can't listen");
+  }
+#endif
+}
+static void ask_skip(ClickRecognizerRef r, void *c) {
+  s_answers[(int)c][0] = '\0';
+  ask_from((int)c + 1);
+}
+static void ask_clicks(void *ctx) {
+  window_single_click_subscribe(BUTTON_ID_SELECT, ask_speak);
+  window_single_click_subscribe(BUTTON_ID_DOWN, ask_skip);
 }
 
 // Three lines about the latest spend, such as "Remove?", its full cost and its category
@@ -385,8 +459,9 @@ static void undo_last(ClickRecognizerRef r, void *c) {
   int n = load_history(history);
   if (n == 0 || !s_undo_shown) { window_stack_pop(true); return; }
   Spend *last = &history[n - 1];
-  last->split = 0;
-  bool ok = add_to_queue(last);
+  QueuedSpend undo = {.spend = *last};
+  undo.spend.split = 0;
+  bool ok = add_to_queue(&undo);
   if (ok) {
     describe_last(s_done_buf, sizeof(s_done_buf), "Removed", last);
     save_history(history, n - 1);
@@ -399,13 +474,13 @@ static const char *cat_name(int item) { return s_cats[item]; }
 static void cat_pick(int item) {
   strncpy(s_cat, s_cats[item], NAME_SIZE - 1);
   if (persist_read_bool(KEY_SPLITTING)) window_stack_push(s_split_win, true);
-  else save_spend(1);
+  else start_asking(1);
 }
 static List s_cat_list = {.count = cat_count, .name = cat_name, .pick = cat_pick};
 
 static int split_count(void) { return ARRAY_LENGTH(SPLITS); }
 static const char *split_name(int item) { return SPLITS[item]; }
-static void split_pick(int item) { save_spend(item + 1); }
+static void split_pick(int item) { start_asking(item + 1); }
 static List s_split_list = {.count = split_count, .name = split_name, .pick = split_pick};
 
 // The menu that opens from £0.00. To add an option, add its name and what it does.
@@ -500,11 +575,38 @@ static void done_load(Window *w) {
   s_done = three_lines(window_get_root_layer(w), s_done_buf, &s_done_font);
 }
 
+// A line of small text below the middle
+static TextLayer *hint_line(Layer *root, int from_middle, const char *text) {
+  GSize size = layer_get_bounds(root).size;
+  Space space = {.width = size.w, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0),
+                 .from_middle = from_middle};
+  TextLayer *t = label(root, size.h / 2 + from_middle, 1, fit_plain(s_sizes->hint, text, space));
+  text_layer_set_text(t, text);
+  return t;
+}
+
+static void ask_load(Window *w) {
+  int i = (int)window_get_user_data(w);
+  Layer *root = window_get_root_layer(w);
+  GSize size = layer_get_bounds(root).size;
+  int hint = s_sizes->hint.height;
+  Space space = {.width = size.w, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0), .from_middle = hint};
+  Font font = fit_bold(s_sizes->done, QUESTIONS[i], space);
+  s_ask_text[i][0] = label(root, size.h / 2 - hint, 1, font);
+  text_layer_set_text(s_ask_text[i][0], QUESTIONS[i]);
+  int first = font.height / 2;
+  s_ask_text[i][1] = hint_line(root, first, "Select: speak");
+  s_ask_text[i][2] = hint_line(root, first + hint * 5 / 4, "Down: skip");
+}
+static void ask_unload(Window *w) {
+  int i = (int)window_get_user_data(w);
+  for (int j = 0; j < 3; j++) text_layer_destroy(s_ask_text[i][j]);
+}
+
 static TextLayer *s_undo_text, *s_undo_hint;
 static void undo_load(Window *w) {
   static char s_text[64];
   Layer *root = window_get_root_layer(w);
-  GSize size = layer_get_bounds(root).size;
   Spend history[MAX_HISTORY];
   int n = load_history(history);
   s_undo_shown = n > 0;
@@ -513,12 +615,8 @@ static void undo_load(Window *w) {
   Font font = s_sizes->done;
   s_undo_text = three_lines(root, s_text, &font);
   // Just below the three lines
-  int hint_y = font.height * 3 / 2 + s_sizes->hint.height * 3 / 4;
-  Space space = {.width = size.w, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0),
-                 .from_middle = hint_y};
-  const char *hint = s_undo_shown ? "Select: yes" : "Select: back";
-  s_undo_hint = label(root, size.h / 2 + hint_y, 1, fit_plain(s_sizes->hint, hint, space));
-  text_layer_set_text(s_undo_hint, hint);
+  s_undo_hint = hint_line(root, font.height * 3 / 2 + s_sizes->hint.height * 3 / 4,
+                          s_undo_shown ? "Select: yes" : "Select: back");
 }
 static void undo_unload(Window *w) {
   text_layer_destroy(s_undo_text);
@@ -535,6 +633,10 @@ static void received(DictionaryIterator *it, void *ctx) {
   }
   Tuple *splitting = dict_find(it, MESSAGE_KEY_Splitting);
   if (splitting) persist_write_bool(KEY_SPLITTING, splitting->value->int32 != 0);
+  Tuple *asks[] = {dict_find(it, MESSAGE_KEY_AskWhere), dict_find(it, MESSAGE_KEY_AskWhat)};
+  for (int i = 0; i < NUM_QUESTIONS; i++) {
+    if (asks[i]) persist_write_bool(KEY_FIRST_ASK + i, asks[i]->value->int32 != 0);
+  }
   // The phone sends its latest spend, for a watch that has none in its history. If there is
   // a queue, that spend may be about to change.
   Tuple *when = dict_find(it, MESSAGE_KEY_Time), *pence = dict_find(it, MESSAGE_KEY_Amount);
@@ -566,11 +668,17 @@ int main(void) {
   window_set_window_handlers(s_undo_win, (WindowHandlers){.load = undo_load, .unload = undo_unload});
   window_set_click_config_provider(s_undo_win, undo_clicks);
   window_set_window_handlers(s_done_win, (WindowHandlers){.load = done_load});
+  for (int i = 0; i < NUM_QUESTIONS; i++) {
+    s_ask_wins[i] = window_create();
+    window_set_user_data(s_ask_wins[i], (void *)i);
+    window_set_window_handlers(s_ask_wins[i], (WindowHandlers){.load = ask_load, .unload = ask_unload});
+    window_set_click_config_provider_with_context(s_ask_wins[i], ask_clicks, (void *)i);
+  }
   window_set_click_config_provider(s_amount_win, clicks);
   app_message_register_inbox_received(received);
   app_message_register_outbox_sent(sent);
   app_message_register_outbox_failed(failed);
-  app_message_open(MAX_CATS * NAME_SIZE + 160, 128);
+  app_message_open(MAX_CATS * NAME_SIZE + 160, 256);
   window_stack_push(s_amount_win, true);
   app_event_loop();
 }

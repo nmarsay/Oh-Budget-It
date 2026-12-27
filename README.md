@@ -8,7 +8,7 @@ A manual budgeting app for Pebble watches, designed on the Round 2. Record an am
 2. Set the pence, then press Select.
 3. Pick a category. The list opens at the bottom, so keep pressing Up to move through it. The spend is saved and sent to the phone.
 
-To remove the last spend, press Select twice on 0.00 to open the menu and pick **Undo last**. It shows the spend, then Select removes it and Back cancels. You can go back up to 7 spends, one at a time. To add an option to that menu, add it to `OPTIONS` in `src/c/main.c`.
+To remove the last spend, press Select twice on 0.00 to open the menu and pick **Undo last**. It shows the spend, then Select removes it and Back cancels. You can go back one spend at a time. The watch remembers the last 7, and gets older ones from the phone if it is connected. To add an option to that menu, add it to `OPTIONS` in `src/c/main.c`.
 
 Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and goes faster for bigger amounts. The speeds are in `hold_speed` in `src/c/main.c`.
 
@@ -30,14 +30,20 @@ Turn on **Split spends with other people** in the app's settings, and the watch 
 
 When it is off, new spends are Personal. Spends you have already split stay split.
 
+## Where and what
+
+Turn on **Ask where I spent it**, **Ask what I bought**, or both, in the app's settings. The watch then asks after the category (and the split): press Select and say the answer, or Down to skip it. Answers can be up to 63 letters.
+
+The watch's own voice service turns the speech into text. The phone app sends the recording over the internet to do that. If the phone isn't connected, the watch saves the spend without asking. The first Pebble and Pebble Steel have no microphone, so they never ask.
+
 ## The CSV
 
 The settings page shows every spend in the layout that BudgetingApp exports, oldest first, separated by semicolons:
 
     Where;What;Date;Category;Type;Cost;Expense
-    ;;04/10/2026;Food;Joint;42.50;21.25
+    Tesco;Weekly shop;04/10/2026;Food;Joint;42.50;21.25
 
-`Cost` is the full price and `Expense` is your share. `Where` and `What` are always empty, because the watch doesn't ask for them. BudgetingApp itself only uses the types Personal and Joint. The layout is the same whether splitting is on or off.
+`Cost` is the full price and `Expense` is your share. `Where` and `What` are empty for spends that have no answer. BudgetingApp itself only uses the types Personal and Joint. The layout is the same whatever is turned on in the settings.
 
 ## The ring
 

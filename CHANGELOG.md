@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The watch can ask where you spent the money and what you bought. You say the answers, and they go in the CSV. Each question has its own setting, and both are off to start with.
+
 ## 1.6.0
 
 - Pressing Select on 0.00 pence opens a new menu.
