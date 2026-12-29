@@ -32,7 +32,7 @@ Open the app on the watch, then open its settings in the Pebble phone app. There
 
 - **Sort by** puts the list in order once, when you choose it: by name, by target, or by what you have used most. "Last month" is the month up to today, not the pay period. The order then stays until you sort or drag again.
 - **Colour:** tap the circle to change it. The watch doesn't use the colours yet. The choices are `COLOURS` in `src/pkjs/settings.js`.
-- **Order:** press and hold ☰, then drag. The watch shows the list upside down: your first category is at the bottom, where the list opens, and Up moves to the next.
+- **Order:** press and hold a category anywhere, then drag. The watch shows the list upside down: your first category is at the bottom, where the list opens, and Up moves to the next.
 - **Renaming** a category renames it on the spends you have already saved.
 - **Removing** a category keeps its spends, which are added up as "Other categories".
 - **Reset categories** brings back the original list. Categories that are in both lists keep their targets.
