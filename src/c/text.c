@@ -122,16 +122,25 @@ static void draw_line(GContext *ctx, GPoint middle, int radius, int down, const 
                            font.height * 3 / 2),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 }
-void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color, const char *name,
-                     const char *second, const char *third) {
-  Font font = fit_bold(g_sizes->title, second, (Space){.radius = radius});
-  font = fit_bold(font, third, (Space){.radius = radius, .from_middle = font.height * 6 / 5});
-  int gap = font.height * 6 / 5;
-  Font name_font = fit_bold(font, name, (Space){.radius = radius, .from_middle = gap});
+// How far a line is below the middle, or above it if this is negative
+static int line_down(int line, int count, Font font) {
+  return (2 * line - (count - 1)) * font.height * 6 / 5 / 2;
+}
+void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
+                     const char *const *lines, int count) {
+  Font font = g_sizes->title;
+  for (int i = 1; i < count; i++) {
+    font = fit_bold(font, lines[i],
+                    (Space){.radius = radius, .from_middle = abs(line_down(i, count, font))});
+  }
+  int name_down = line_down(0, count, font);
+  Font name_font = fit_bold(font, lines[0],
+                            (Space){.radius = radius, .from_middle = abs(name_down)});
   graphics_context_set_text_color(ctx, color);
-  draw_line(ctx, middle, radius, -gap, name, name_font);
-  draw_line(ctx, middle, radius, 0, second, font);
-  draw_line(ctx, middle, radius, gap, third, font);
+  draw_line(ctx, middle, radius, name_down, lines[0], name_font);
+  for (int i = 1; i < count; i++) {
+    draw_line(ctx, middle, radius, line_down(i, count, font), lines[i], font);
+  }
 }
 
 // A line of small text below the middle

@@ -89,24 +89,32 @@ static void draw_middle(GContext *ctx, GRect bounds, int line) {
 }
 
 static void draw_text(GContext *ctx, GRect bounds, int number) {
-  char first[24], second[24];
+  char first[32], second[32];
+  const char *lines[4] = {number ? cats_name(number - 1) : "Total", first, second};
+  int count = 3;
   const BudgetLine *line = &s_budget.lines[number];
   int target = line->target, spent = line->spent;
-  int difference = abs(target - spent);
   if (!s_known) {
     strcpy(first, "No totals yet");
     strcpy(second, "Open by phone");
   } else if (!has_target(number)) {
     snprintf(first, sizeof(first), "£%d.%02d spent", spent / 100, abs(spent % 100));
     strcpy(second, "No target");
+  } else if (spent > target) {
+    // It reads as one sentence, starting with the name
+    int over = spent - target;
+    snprintf(first, sizeof(first), "is £%d.%02d over", over / 100, over % 100);
+    snprintf(second, sizeof(second), "£%d.%02d", target / 100, target % 100);
+    lines[2] = "the budget of";
+    lines[3] = second;
+    count = 4;
   } else {
-    bool over = spent > target;
-    snprintf(first, sizeof(first), "£%d.%02d %s", difference / 100, difference % 100,
-             over ? "over" : "left");
-    snprintf(second, sizeof(second), "%s£%d.%02d", over ? "" : "of ", target / 100, target % 100);
+    int left = target - spent;
+    snprintf(first, sizeof(first), "£%d.%02d left", left / 100, left % 100);
+    snprintf(second, sizeof(second), "of £%d.%02d", target / 100, target % 100);
   }
-  text_draw_lines(ctx, grect_center_point(&bounds), middle_radius(bounds),
-                  text_color(number), number ? cats_name(number - 1) : "Total", first, second);
+  text_draw_lines(ctx, grect_center_point(&bounds), middle_radius(bounds), text_color(number),
+                  lines, count);
 }
 
 static void draw(Layer *layer, GContext *ctx) {

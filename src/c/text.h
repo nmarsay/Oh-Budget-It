@@ -33,10 +33,10 @@ TextLayer *text_label(Layer *root, int middle, int lines, Font font);
 // Three lines in the middle of the screen. Changes the font to the one they fit in.
 TextLayer *text_three_lines(Layer *root, const char *text, Font *font);
 
-// Draws three lines in the middle of a circle, such as a name and two amounts. The amounts
-// are the same size as each other. A name that is still too long ends in dots.
-void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color, const char *name,
-                     const char *second, const char *third);
+// Draws some lines in the middle of a circle, such as a name and two amounts. Those after the
+// first are the same size as each other. If the first is still too long it ends in dots.
+void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
+                     const char *const *lines, int count);
 
 // A line of small text, some way below the middle
 TextLayer *text_hint_line(Layer *root, int from_middle, const char *text);
