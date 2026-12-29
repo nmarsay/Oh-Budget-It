@@ -6,9 +6,8 @@
 #include "text.h"
 #include "tween.h"
 
-// The full ring is the target. Yellow is what has been spent, up to today's amount: an even
-// share of the target for the days so far. The gap between the two is green or red.
-#define SPENT_COLOR PBL_IF_COLOR_ELSE(GColorYellow, GColorBlack)
+// The full ring is the target. The category's colour is what has been spent, up to today's
+// amount: an even share of the target for the days so far. The gap between the two is green or red.
 #define UNDER_COLOR PBL_IF_COLOR_ELSE(GColorGreen, GColorWhite)
 #define OVER_COLOR PBL_IF_COLOR_ELSE(GColorRed, GColorBlack)
 
@@ -42,19 +41,27 @@ static int spent_angle(int line) {
   return spent < target ? (int64_t)TRIG_MAX_ANGLE * spent / target : TRIG_MAX_ANGLE;
 }
 
-static void draw_ring(GContext *ctx, GRect bounds, int spent) {
+// The spent part of the ring, and the marks on it. The total has no colour of its own.
+static GColor spent_color(int line) {
+  return PBL_IF_COLOR_ELSE(line ? cats_color(line - 1) : GColorDarkGray, GColorBlack);
+}
+static GColor spent_mark_color(int line) {
+  return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorWhite, GColorWhite);
+}
+
+static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   int days = budget_days(&s_budget);
   int today = TRIG_MAX_ANGLE * budget_day(&s_budget) / days;
   ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
   if (spent < today) ring_fill(ctx, bounds, UNDER_COLOR, 0, today);
   else ring_fill(ctx, bounds, OVER_COLOR, 0, spent);
-  ring_fill(ctx, bounds, SPENT_COLOR, 0, spent < today ? spent : today);
+  int spent_end = PBL_IF_COLOR_ELSE(spent < today ? spent : today, spent);
+  ring_fill(ctx, bounds, spent_color(line), 0, spent_end);
 
   for (int day = 0; day < days; day++) {
     int angle = TRIG_MAX_ANGLE * day / days;
-    bool on_black = PBL_IF_COLOR_ELSE(false, angle < spent);
     ring_mark(ctx, bounds, angle, RING_HALF, bounds.size.w >= 200 ? 2 : 1,
-              on_black ? GColorWhite : GColorBlack);
+              angle < spent_end ? spent_mark_color(line) : GColorBlack);
   }
 #ifndef PBL_COLOR
   ring_mark(ctx, bounds, today, RING_FULL, 7, GColorWhite);  // so it shows on black
@@ -68,6 +75,17 @@ static GColor middle_color(int line) {
 }
 static GColor text_color(int line) {
   return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorBlack, GColorBlack);
+}
+
+// A thin white line keeps the middle apart from the ring, which can be the same colour
+static int middle_radius(GRect bounds) {
+  int radius = ring_inner_radius(bounds);
+  return radius - (radius + 12) / 25;
+}
+static void draw_middle(GContext *ctx, GRect bounds, int line) {
+  ring_fill_middle(ctx, bounds, GColorWhite);
+  graphics_context_set_fill_color(ctx, middle_color(line));
+  graphics_fill_circle(ctx, grect_center_point(&bounds), middle_radius(bounds));
 }
 
 static void draw_text(GContext *ctx, GRect bounds, int number) {
@@ -87,7 +105,7 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
              over ? "over" : "left");
     snprintf(second, sizeof(second), "%s£%d.%02d", over ? "" : "of ", target / 100, target % 100);
   }
-  text_draw_lines(ctx, grect_center_point(&bounds), ring_inner_radius(bounds),
+  text_draw_lines(ctx, grect_center_point(&bounds), middle_radius(bounds),
                   text_color(number), number ? cats_name(number - 1) : "Total", first, second);
 }
 
@@ -95,9 +113,10 @@ static void draw(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
   const Graph *graph = &s_graphs[layer == s_graphs[1].layer];
   int line = graph->line;
-  if (has_target(line)) draw_ring(ctx, bounds, line == s_line ? s_spent.now : spent_angle(line));
+  int spent = line == s_line ? s_spent.now : spent_angle(line);
+  if (has_target(line)) draw_ring(ctx, bounds, line, spent);
   else ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
-  ring_fill_middle(ctx, bounds, middle_color(line));
+  draw_middle(ctx, bounds, line);
   if (PBL_IF_ROUND_ELSE(graph->moving, false)) ring_cut_corners(ctx, bounds, BEHIND);
   draw_text(ctx, bounds, line);
 }
