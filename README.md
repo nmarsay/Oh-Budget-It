@@ -31,7 +31,7 @@ Set your pay day in the app's settings, under Display. Each budget period runs f
 Open the app on the watch, then open its settings in the Pebble phone app. There is a row for each category, with its target and what you have spent in this pay period. Only your share of split spends counts. Targets are optional, and an amount over its target turns red. Press Save changes when you have finished; it stays grey until there is something to save.
 
 - **Sort by** puts the list in order once, when you choose it: by name, by target, or by what you have used most. "Last month" is the month up to today, not the pay period. The order then stays until you sort or drag again.
-- **Colour:** tap the circle to change it. The watch uses it for the highlight bar and the category's graph. There are no reds or greens, because the graphs use those, and no black or white. The choices are `COLOURS` in `src/pkjs/settings.js`.
+- **Colours** belong to the places in the list, so the first category is always navy, and a category changes colour when it moves. The order keeps neighbouring colours easy to tell apart. The watch uses them for the highlight bar and the graphs. There are no reds or greens, because the graphs use those, and no black or white. To change them, edit `COLORS` in `src/c/settings.c` and `COLOURS` in `src/pkjs/settings.js`.
 - **Order:** press and hold a category anywhere, then drag. The watch shows the list upside down: your first category is at the bottom, where the list opens, and Up moves to the next.
 - **Renaming** a category renames it on the spends you have already saved.
 - **Removing** a category keeps its spends, which are added up as "Other categories".

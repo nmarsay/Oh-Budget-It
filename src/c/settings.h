@@ -12,12 +12,10 @@ const char *cats_name(int item);
 // Takes the list from the phone, with commas between the names. Returns true if it is new.
 bool cats_set(const char *text);
 
-// A category's colour, and black or white, whichever is easier to read on it. Black and white
-// watches always give white on black.
+// The colour for a place in the list, and black or white, whichever is easier to read on it.
+// Black and white watches always give white on black.
 GColor cats_color(int item);
 GColor cats_text_color(int item);
-// Takes the colours from the phone, one byte for each category. Returns true if they are new.
-bool cats_set_colors(const uint8_t *data, int size);
 
 // How to draw the graph of the total: like the categories' graphs, or as a donut with a slice for
 // each category. The whole donut is either the target or what has been spent. The numbers are the
