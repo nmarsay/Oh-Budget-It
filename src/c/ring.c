@@ -1,7 +1,6 @@
 // Adapted from drawing_render and prv_render_progress_ring in Timer+,
 // Copyright (c) 2026 Eric Phillips, MIT License (see licenses/timer-plus.txt).
 #include "ring.h"
-#include <limits.h>
 
 // The size of the middle circle follows Timer+: a share of the screen's height, a little
 // smaller on rectangular screens so that the ring shows at the sides.
@@ -16,10 +15,16 @@ static int outer_radius(GRect bounds) {
   return (int32_t)bounds.size.h * TRIG_MAX_RATIO / sin_lookup(corner) / 2 + PADDING;
 }
 
-static GRect outer_square(GRect bounds) {
-  int radius = outer_radius(bounds);
+static GRect square_around(GRect bounds, int radius) {
   return GRect(bounds.origin.x + bounds.size.w / 2 - radius,
                bounds.origin.y + bounds.size.h / 2 - radius, radius * 2, radius * 2);
+}
+
+static GRect outer_square(GRect bounds) { return square_around(bounds, outer_radius(bounds)); }
+
+// Half way from the middle circle to the nearest edge of the screen
+static int half_radius(GRect bounds) {
+  return (ring_inner_radius(bounds) + bounds.size.w / 2) / 2;
 }
 
 // Drawn past the edges, because a ring drawn to fit the screen leaves a thin line around it
@@ -50,42 +55,21 @@ static GPoint point_at(GRect bounds, int radius, int angle) {
   return GPoint(middle.x + sin_lookup(angle) * radius / TRIG_MAX_RATIO,
                 middle.y - cos_lookup(angle) * radius / TRIG_MAX_RATIO);
 }
-// How far the edge of the screen is from the middle, in one direction
-static int edge_radius(GRect bounds, int angle) {
-#ifdef PBL_ROUND
-  return bounds.size.w / 2;
-#else
-  int across = abs((int)sin_lookup(angle)), up = abs((int)cos_lookup(angle));
-  int side = across ? bounds.size.w / 2 * TRIG_MAX_RATIO / across : INT_MAX;
-  int top = up ? bounds.size.h / 2 * TRIG_MAX_RATIO / up : INT_MAX;
-  return side < top ? side : top;
-#endif
-}
-static int half_radius(GRect bounds, int angle) {
-  return (ring_inner_radius(bounds) + edge_radius(bounds, angle)) / 2;
-}
 
-// A shape with short straight sides, because half way is not a circle on a rectangular screen
 void ring_fill_inner_half(GContext *ctx, GRect bounds, GColor color, int from, int to) {
-  enum { SIDES = 120 };
-  static GPoint points[SIDES + 2];
   if (from >= to) return;
-  bool whole = from <= 0 && to >= TRIG_MAX_ANGLE;
-  if (whole) to = TRIG_MAX_ANGLE;
-  int count = 0;
-  if (!whole) points[count++] = grect_center_point(&bounds);
-  for (int angle = from; angle < to; angle += TRIG_MAX_ANGLE / SIDES + 1) {
-    points[count++] = point_at(bounds, half_radius(bounds, angle), angle);
+  int radius = half_radius(bounds);
+  graphics_context_set_fill_color(ctx, color);
+  if (from <= 0 && to >= TRIG_MAX_ANGLE) {
+    graphics_fill_circle(ctx, grect_center_point(&bounds), radius);
+    return;
   }
   // About a pixel further, or a thin line of the colour under it shows at the end
   to += TRIG_MAX_ANGLE / 800;
-  if (!whole) points[count++] = point_at(bounds, half_radius(bounds, to), to);
-  graphics_context_set_fill_color(ctx, color);
-  gpath_draw_filled(ctx, &(GPath){.num_points = count, .points = points});
+  graphics_fill_radial(ctx, square_around(bounds, radius), GOvalScaleModeFillCircle, radius, from, to);
 }
-
 void ring_mark(GContext *ctx, GRect bounds, int angle, RingDepth depth, int width, GColor color) {
-  int from = depth == RING_HALF ? half_radius(bounds, angle) : ring_inner_radius(bounds);
+  int from = depth == RING_HALF ? half_radius(bounds) : ring_inner_radius(bounds);
   graphics_context_set_stroke_color(ctx, color);
   graphics_context_set_stroke_width(ctx, width);
   graphics_draw_line(ctx, point_at(bounds, from, angle),
