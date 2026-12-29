@@ -72,6 +72,7 @@ function pageScript(data) {
     row.name = make('input');
     row.name.value = cat.name;
     row.name.placeholder = 'Name';
+    row.name.maxLength = 10;
     row.name.setAttribute('aria-label', 'Category');
     row.target = make('input');
     row.target.value = cat.target;

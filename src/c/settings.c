@@ -3,7 +3,7 @@
 
 // The categories until the phone sends the list from its settings page. The same list is
 // in src/pkjs/settings.js.
-static const char *DEFAULT_CATS[] = {"Groceries", "Eating out", "Transport", "Entertainment",
+static const char *DEFAULT_CATS[] = {"Groceries", "Eating out", "Transport", "Leisure",
                                      "Shopping", "Holidays", "Charity", "Bills", "General"};
 
 static char s_cats[MAX_CATS][NAME_SIZE];

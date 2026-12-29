@@ -13,7 +13,7 @@ var PAY_KEY = 'payDay';
 var CLEARED_KEY = 'cleared';   // when the history was last deleted, in seconds
 
 // The same list is in src/c/settings.c, for a watch that hasn't heard from the phone yet
-var DEFAULT_CATS = ['Groceries', 'Eating out', 'Transport', 'Entertainment', 'Shopping', 'Holidays',
+var DEFAULT_CATS = ['Groceries', 'Eating out', 'Transport', 'Leisure', 'Shopping', 'Holidays',
   'Charity', 'Bills', 'General'];
 
 // Colours for the categories, in the order the settings page shows them. The watch can show all
@@ -96,8 +96,8 @@ function payPeriod(pay, today) {
 }
 
 // Checks the rows of the category table, or says what is wrong with them. Each has a name, the
-// name it was saved under before (was), a target and a colour. The limits match MAX_CATS and NAME_SIZE
-// in src/c.
+// name it was saved under before (was), a target and a colour. The page's name boxes stop at
+// 10 characters too. The other limits match MAX_CATS and NAME_SIZE in src/c.
 function readCats(rows) {
   var list = [], seen = {}, problem = '';
   rows.forEach(function (row) {
@@ -109,8 +109,8 @@ function readCats(rows) {
     else if (seen[key]) problem = problem || 'There are two categories called "' + name + '".';
     else if (name.indexOf(',') >= 0) problem = problem || '"' + name + '" can\'t have a comma in it.';
     // Accented letters and symbols take up more than one byte
-    else if (encodeURIComponent(name).replace(/%../g, 'x').length > 23) {
-      problem = problem || '"' + name + '" is too long. Names can be up to 23 letters.';
+    else if (name.length > 10 || encodeURIComponent(name).replace(/%../g, 'x').length > 23) {
+      problem = problem || '"' + name + '" is too long. Names can be up to 10 characters.';
     } else if (target && !/^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(target)) {
       problem = problem || 'The target for "' + name + '" should be an amount, like 200 or 49.50.';
     }

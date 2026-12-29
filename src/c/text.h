@@ -1,7 +1,8 @@
 #pragma once
 #include <pebble.h>
 
-// Text that follows the watch's Text Size setting, and shrinks to fit the screen.
+// Text that follows the watch's Text Size setting. Amounts and messages shrink to fit the screen.
+// Categories' names don't: a watch shows them all in one size, and any too long end in dots.
 
 typedef struct { const char *key; int height; } Font;
 typedef struct { Font title, hint, row, done; int selected_height, row_height; } TextSizes;
@@ -17,6 +18,8 @@ typedef struct { int width, radius, from_middle; } Space;
 // The largest font, from this one down, in which the text fits
 Font fit_bold(Font font, const char *text, Space space);
 Font fit_plain(Font font, const char *text, Space space);
+// The largest font, from this one down, with room for a category's name
+Font fit_name(Font font, Space space);
 
 // This font, or the spare one if the watch's software doesn't have it
 Font usable_font(Font font, Font spare);
@@ -30,11 +33,11 @@ int text_top(int middle, Font font);
 // Centred text, with its first line's letters centred on a height
 TextLayer *text_label(Layer *root, int middle, int lines, Font font);
 
-// Three lines in the middle of the screen. Changes the font to the one they fit in.
-TextLayer *text_three_lines(Layer *root, const char *text, Font *font);
+// Three lines in the middle of the screen, the last of which can be a category's name. Changes the
+// font to the one they fit in.
+TextLayer *text_three_lines(Layer *root, const char *text, bool ends_in_name, Font *font);
 
-// Draws some lines in the middle of a circle, such as a name and two amounts. Those after the
-// first are the same size as each other. If the first is still too long it ends in dots.
+// Draws some lines in the middle of a circle: a name, then the rest, which are all the same size.
 void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
                      const char *const *lines, int count);
 

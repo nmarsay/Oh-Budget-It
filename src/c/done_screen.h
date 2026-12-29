@@ -1,7 +1,8 @@
 #pragma once
 #include <pebble.h>
 
-// The last screen, with three lines that say what happened. The app closes soon after it.
+// The last screen, with three lines that say what happened. The app closes soon after it. If it
+// went ok, the third line is the category's name.
 
 #define DONE_TEXT_SIZE 64
 

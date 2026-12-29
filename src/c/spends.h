@@ -4,7 +4,7 @@
 // The spends stored on the watch: a queue of those the phone hasn't got yet, and a short
 // history of the latest ones for undo. The phone keeps the full list.
 
-#define NAME_SIZE 24          // bytes in a category's name, with the one that ends it
+#define NAME_SIZE 24          // bytes in a category's name, with the one that ends it. Accented letters take two.
 #define ANSWER_SIZE 64        // bytes in an answer, with the one that ends it
 #define NUM_ANSWERS 2         // where, and what
 
