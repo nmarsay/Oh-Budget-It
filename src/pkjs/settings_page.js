@@ -68,7 +68,7 @@ function pageScript(data) {
     row.dot = make('button', 'dot');
     row.dot.type = 'button';
     row.dot.onclick = function () { openColours(row); };
-    setColour(row, cat.colour || freeColour(data.firstColours, colours()));
+    setColour(row, cat.colour || freeColour(data.colourCodes, colours()));
     row.name = make('input');
     row.name.value = cat.name;
     row.name.placeholder = 'Name';
@@ -319,7 +319,7 @@ function pageScript(data) {
       var match = old.filter(function (row) {
         return row.name.value.trim().toLowerCase() === name.toLowerCase();
       })[0];
-      var colour = match ? match.colour : freeColour(data.firstColours, used);
+      var colour = match ? match.colour : freeColour(data.colourCodes, used);
       used.push(colour);
       addRow({ name: name, was: match ? match.was : '', target: match ? match.target.value : '',
         colour: colour });
@@ -379,7 +379,7 @@ function make() {
         target: target === undefined ? '' : spends.pounds(target).replace('.00', '') };
     }),
     colours: settings.COLOURS,
-    firstColours: settings.FIRST_COLOURS,
+    colourCodes: settings.COLOUR_CODES,
     sort: settings.loadSort(),
     stats: spends.stats(list),
     // The longest period is five weeks, so these are enough for any of the pay day choices
