@@ -14,13 +14,13 @@ Hold Up or Down to change the amount quickly. It speeds up after 2 seconds, and 
 
 If the phone isn't connected, the watch holds up to 30 spends, or undos, and sends them the next time the app is opened with the phone connected.
 
-To see your total, which counts only your share of split spends, and copy your spends as CSV, open the app's settings in the Pebble phone app. The history is stored only on the phone, so removing the app may erase it.
+To see your total, which counts only your share of split spends, and copy your spends as CSV, open the app's settings in the Pebble phone app and choose Export. The history is stored only on the phone, so removing the app may erase it.
 
-To erase every spend, use **Delete all spending history** at the bottom of the settings. It asks first, and it can't be undone. Categories, targets and the pay day stay.
+To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets and the pay day stay.
 
 ## Pay day
 
-Set your pay day in the app's settings. Each budget period runs from one pay day to the day before the next. The choices are:
+Set your pay day in the app's settings, under Display. Each budget period runs from one pay day to the day before the next. The choices are:
 
 - Monthly on a date, which is the 1st to start with. In a month that is too short, it is the last day.
 - Monthly on the last working day, Monday to Friday. It doesn't know about bank holidays.

@@ -25,6 +25,19 @@ function pageScript(data) {
       encodeURIComponent(JSON.stringify(result));
   }
 
+  // The tabs. Save keeps the changes from all of them.
+  var PARTS = ['Input', 'Display', 'Export'];
+  function showPart(name) {
+    PARTS.forEach(function (part) {
+      el('part' + part).hidden = part !== name;
+      el('tab' + part).className = part === name ? 'open' : '';
+      el('tab' + part).setAttribute('aria-pressed', part === name);
+    });
+    window.scrollTo(0, 0);
+  }
+  PARTS.forEach(function (part) { el('tab' + part).onclick = function () { showPart(part); }; });
+  showPart('Input');
+
   // Pay day
   function pay() { return { type: el('pay').value, day: Number(el('day').value), date: el('date').value }; }
   function byDate(type) { return type === 'week' || type === 'fortnight' || type === 'four'; }
@@ -240,7 +253,7 @@ function pageScript(data) {
     el('dayBox').hidden = p.type !== 'month';
     el('dateBox').hidden = !byDate(p.type);
     var sums = {}, total = 0, listed = 0, targets = 0;
-    el('period').textContent = 'Choose your pay day below to see what you have spent.';
+    el('period').textContent = 'Choose your pay day in Display to see what you have spent.';
     el('nextPay').textContent = '';
     if (!byDate(p.type) || p.date) {
       var period = payPeriod(p, new Date());
@@ -317,7 +330,10 @@ function pageScript(data) {
     var problem = cats.problem ||
       (byDate(result.pay.type) && !result.pay.date ? 'Choose the date of one of your pay days.' : '');
     el('problem').textContent = problem;
-    if (problem) return;
+    if (problem) {
+      showPart(cats.problem ? 'Input' : 'Display');
+      return;
+    }
     result.cats = cats.list;
     finish(result);
   };
@@ -365,9 +381,9 @@ function make() {
   var html = '<!doctype html><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>:root{color-scheme:light dark;--bg:#fff;--text:#222;--soft:#555;--line:#bbb;' +
-    '--button:#f2f2f2;--bad:#b00020}' +
+    '--button:#f2f2f2;--bad:#b00020;--open:#0055aa}' +
     '@media (prefers-color-scheme:dark){:root{--bg:#121212;--text:#eee;--soft:#aaa;--line:#555;' +
-    '--button:#2a2a2a;--bad:#ff8a95}}' +
+    '--button:#2a2a2a;--bad:#ff8a95;--open:#5599ff}}' +
     'body{font:16px sans-serif;padding:12px 12px 110px;margin:0;color:var(--text);background:var(--bg)}' +
     'h2{margin:36px 0 8px}h2:first-of-type{margin-top:0}[hidden]{display:none!important}' +
     'textarea,select,input{font:16px sans-serif;box-sizing:border-box;padding:8px;' +
@@ -376,6 +392,10 @@ function make() {
     'input[type=checkbox]{width:22px;height:22px;margin:0 10px 0 0;vertical-align:middle}' +
     'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
     'border-radius:6px;background:var(--button);color:var(--text)}' +
+    '#tabs{display:flex;margin-bottom:20px;border-bottom:1px solid var(--line)}' +
+    '#tabs button{flex:1;margin:0;padding:12px 0;border:0;border-bottom:4px solid transparent;' +
+    'border-radius:0;background:none;color:var(--soft)}' +
+    '#tabs .open{border-color:var(--open);color:var(--text);font-weight:bold}' +
     'details{margin:12px 0;color:var(--soft)}summary{padding:6px 0}.soft{margin:4px 0;color:var(--soft)}' +
     '.row{display:flex;align-items:center;padding:5px 0;' +
     '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
@@ -410,7 +430,10 @@ function make() {
     '#delete{color:var(--bad);border-color:var(--bad);background:none}' +
     '#really{background:#b00020;border-color:#b00020;color:#fff}</style>' +
 
-    '<h2>This pay period</h2><p id="period" class="soft"></p>' +
+    '<div id="tabs"><button id="tabInput">Input</button><button id="tabDisplay">Display</button>' +
+    '<button id="tabExport">Export</button></div>' +
+
+    '<section id="partInput"><h2>Categories</h2><p id="period" class="soft"></p>' +
     '<label>Sort by <select id="sort"><option value="own">My own order</option>' +
     '<option value="name">Name</option><option value="target">Target</option>' +
     '<option value="spent">Spent, last month</option>' +
@@ -435,16 +458,7 @@ function make() {
     '<div id="picker" hidden><div><b id="colourFor"></b><div id="colours"></div>' +
     '<button id="closeColours">Cancel</button></div></div>' +
 
-    '<h2>Pay day</h2>' +
-    '<select id="pay" aria-label="How often"><option value="month">Monthly, on a date</option>' +
-    '<option value="lastwork">Monthly, last working day</option>' +
-    '<option value="week">Weekly</option><option value="fortnight">Every 2 weeks</option>' +
-    '<option value="four">Every 4 weeks</option></select>' +
-    '<label id="dayBox">Day of the month <select id="day"></select></label>' +
-    '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
-    '<p id="nextPay" class="soft"></p>' +
-
-    '<h2>On the watch</h2>' +
+    '<h2>When you add a spend</h2>' +
     checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
     checkbox('where', settings.WHERE_KEY, 'Ask where I spent it') +
     checkbox('what', settings.WHAT_KEY, 'Ask what I bought') +
@@ -453,7 +467,21 @@ function make() {
     'to Ten ways. When it is off, new spends are Personal.</p>' +
     '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
     'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p></details>' +
+    '</section>' +
 
+    '<section id="partDisplay" hidden>' +
+    '<h2>Pay day</h2>' +
+    '<select id="pay" aria-label="How often"><option value="month">Monthly, on a date</option>' +
+    '<option value="lastwork">Monthly, last working day</option>' +
+    '<option value="week">Weekly</option><option value="fortnight">Every 2 weeks</option>' +
+    '<option value="four">Every 4 weeks</option></select>' +
+    '<label id="dayBox">Day of the month <select id="day"></select></label>' +
+    '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
+    '<p id="nextPay" class="soft"></p>' +
+    '<p class="soft">The graphs on the watch start again each pay day.</p>' +
+    '</section>' +
+
+    '<section id="partExport" hidden>' +
     '<h2>All your spends</h2><p class="soft">Total since you started: £' + spends.pounds(total) + '</p>' +
     '<button id="copy">Copy CSV</button><details id="csvBox"><summary>Show the CSV</summary>' +
     '<textarea id="csv" rows="10" readonly>' + escapeHtml(spends.makeCsv(list)) + '</textarea></details>' +
@@ -461,7 +489,7 @@ function make() {
     '<div id="sure" hidden><p><b>Delete all your spends (' + list.length + ')?</b> This can\'t be ' +
     'undone, so copy the CSV first if you might want them. Your categories, targets and pay day ' +
     'stay. Any other changes on this page won\'t be saved.</p>' +
-    '<button id="really">Yes, delete everything</button><button id="keep">Cancel</button></div>' +
+    '<button id="really">Yes, delete everything</button><button id="keep">Cancel</button></div></section>' +
     '<div id="saveBar"><div id="problem"></div><button id="save">Save changes</button></div>' +
     '<script>' + settings.payPeriod.toString() + settings.readCats.toString() +
     settings.freeColour.toString() + '(' + pageScript.toString() + ')(' +
