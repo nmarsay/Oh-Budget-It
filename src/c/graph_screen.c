@@ -125,17 +125,6 @@ static GColor text_color(int line) {
   return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorBlack, GColorBlack);
 }
 
-// A thin white line keeps the middle apart from the ring, which can be the same colour
-static int middle_radius(GRect bounds) {
-  int radius = ring_inner_radius(bounds);
-  return radius - (radius + 12) / 25;
-}
-static void draw_middle(GContext *ctx, GRect bounds, int line) {
-  ring_fill_middle(ctx, bounds, GColorWhite);
-  graphics_context_set_fill_color(ctx, middle_color(line));
-  graphics_fill_circle(ctx, grect_center_point(&bounds), middle_radius(bounds));
-}
-
 static void draw_text(GContext *ctx, GRect bounds, int number) {
   char first[32], second[32];
   const char *lines[4] = {number ? cats_name(number - 1) : "Total", first, second};
@@ -164,7 +153,7 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
     snprintf(first, sizeof(first), "£%d.%02d left", left / 100, left % 100);
     snprintf(second, sizeof(second), "of £%d.%02d", target / 100, target % 100);
   }
-  text_draw_lines(ctx, grect_center_point(&bounds), middle_radius(bounds), text_color(number),
+  text_draw_lines(ctx, grect_center_point(&bounds), ring_inner_radius(bounds), text_color(number),
                   lines, count);
 }
 
@@ -176,7 +165,7 @@ static void draw(Layer *layer, GContext *ctx) {
   if (is_donut(line)) draw_donut(ctx, bounds, spent);
   else if (has_target(line)) draw_ring(ctx, bounds, line, spent);
   else ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
-  draw_middle(ctx, bounds, line);
+  ring_fill_middle(ctx, bounds, middle_color(line));
   if (PBL_IF_ROUND_ELSE(graph->moving, false)) ring_cut_corners(ctx, bounds, BEHIND);
   draw_text(ctx, bounds, line);
 }
