@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 - Sort the categories in the settings by name, target, what you spent in the last month, or the number of spends in the last month, 3 months or year. The watch's list and graphs use the same order. Dragging still works.
 - Each category has a colour, chosen in the settings. The watch doesn't use them yet.
