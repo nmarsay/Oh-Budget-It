@@ -60,7 +60,7 @@ bool cats_set(const char *text) {
 }
 
 GColor cats_color(int item) {
-  return (GColor){.argb = PBL_IF_COLOR_ELSE(COLORS[item], GColorBlackARGB8)};
+  return (GColor){.argb = PBL_IF_COLOR_ELSE(true, false) ? COLORS[item] : GColorBlackARGB8};
 }
 GColor cats_text_color(int item) {
   // How bright each part of a colour is, and how much it counts for. Green looks the brightest.
