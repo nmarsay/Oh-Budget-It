@@ -7,7 +7,6 @@ var SPLIT_KEY = 'splitting';
 var WHERE_KEY = 'askWhere';
 var WHAT_KEY = 'askWhat';
 var TARGETS_KEY = 'targets';   // pence for each category's name
-var COLOURS_KEY = 'colours';   // for each category's name, like FF5500
 var SORT_KEY = 'sortedBy';     // the choice in the settings page's Sort by menu
 var PAY_KEY = 'payDay';
 var GRAPH_KEY = 'totalGraph';   // how the watch draws the total: a number from TotalGraph in src/c/settings.h
@@ -17,17 +16,11 @@ var CLEARED_KEY = 'cleared';   // when the history was last deleted, in seconds
 var DEFAULT_CATS = ['Groceries', 'Eating out', 'Transport', 'Leisure', 'Shopping', 'Holidays',
   'Charity', 'Bills', 'General'];
 
-// Colours for the categories. The watch can show all of these exactly. There are no reds or greens,
-// because the graphs use those, and no black or white. There are as many as the most categories, so
-// that each can have its own. Categories are given them in this order, so it keeps similar colours
-// apart: from the ones next to them, from the ones above and below in the settings page's rows of
-// five, and most of all among the first nine.
-var COLOURS = [['0000AA', 'Navy'], ['FF5500', 'Orange'], ['FFFF00', 'Yellow'], ['AA00FF', 'Violet'],
-  ['FFAAFF', 'Light pink'], ['AAAA00', 'Olive'], ['0055FF', 'Blue'], ['FF00AA', 'Pink'],
-  ['00FFFF', 'Cyan'], ['555555', 'Grey'], ['FF00FF', 'Magenta'], ['FFAA55', 'Peach'],
-  ['00AAFF', 'Sky blue'], ['AA0055', 'Berry'], ['FFFFAA', 'Cream'], ['00AAAA', 'Teal'],
-  ['AA00AA', 'Purple'], ['FFAA00', 'Amber'], ['AAAAFF', 'Lilac'], ['AA5500', 'Brown']];
-var COLOUR_CODES = COLOURS.map(function (colour) { return colour[0]; });
+// The colour for each place in the list, for the settings page. The watch has the same ones in
+// src/c/settings.c, which says how they were chosen.
+var COLOURS = ['0000AA', 'FF5500', '00FFFF', 'AA00FF', 'AAAA00', 'FFAAFF', 'AA0055', 'FFFF00',
+  '00AAFF', 'AA5500', 'FF00FF', 'FFAA55', '0055FF', 'FF00AA', 'FFFFAA', '00AAAA', 'AA00AA',
+  'FFAA00', 'AAAAFF', '555555'];
 
 function loadCats() {
   try {
@@ -40,21 +33,6 @@ function loadTargets() {
   try { return JSON.parse(localStorage.getItem(TARGETS_KEY)) || {}; } catch (e) { return {}; }
 }
 
-// The settings page has its own copy of this function too
-function freeColour(colours, used) {
-  return colours.filter(function (colour) { return used.indexOf(colour) < 0; })[0] || colours[0];
-}
-// Every category gets a colour, even if none has been chosen for it yet
-function loadColours() {
-  var saved = {}, colours = {}, cats = loadCats();
-  try { saved = JSON.parse(localStorage.getItem(COLOURS_KEY)) || {}; } catch (e) {}
-  var used = cats.map(function (name) { return saved[name]; });
-  cats.forEach(function (name) {
-    colours[name] = COLOUR_CODES.indexOf(saved[name]) >= 0 ? saved[name] : freeColour(COLOUR_CODES, used);
-    used.push(colours[name]);
-  });
-  return colours;
-}
 function loadTotalGraph() { return Number(localStorage.getItem(GRAPH_KEY)) || 0; }
 function loadSort() { return localStorage.getItem(SORT_KEY) || 'own'; }
 
@@ -98,7 +76,7 @@ function payPeriod(pay, today) {
 }
 
 // Checks the rows of the category table, or says what is wrong with them. Each has a name, the
-// name it was saved under before (was), a target and a colour. The page's name boxes stop at
+// name it was saved under before (was) and a target. The page's name boxes stop at
 // 10 characters too. The other limits match MAX_CATS and NAME_SIZE in src/c.
 function readCats(rows) {
   var list = [], seen = {}, problem = '';
@@ -117,7 +95,7 @@ function readCats(rows) {
       problem = problem || 'The target for "' + name + '" should be an amount, like 200 or 49.50.';
     }
     seen[key] = true;
-    list.push({ name: name, was: row.was || '', target: target, colour: row.colour });
+    list.push({ name: name, was: row.was || '', target: target });
   });
   if (!list.length) problem = problem || 'Add at least one category.';
   if (list.length > 20) problem = problem || 'That is ' + list.length + ' categories. The most is 20.';
@@ -128,20 +106,10 @@ function isOn(key) { return localStorage.getItem(key) === '1'; }
 function turn(key, on) { localStorage.setItem(key, on ? '1' : '0'); }
 function clearedAt() { return Number(localStorage.getItem(CLEARED_KEY)) || 0; }
 
-// The colours as the watch stores them: a byte each, with two bits for each of red, green and blue
-function coloursForWatch() {
-  var colours = loadColours();
-  return loadCats().map(function (name) {
-    var n = parseInt(colours[name], 16);
-    return 192 + (n >> 16) / 85 * 16 + (n >> 8 & 255) / 85 * 4 + (n & 255) / 85;
-  });
-}
-
 // The settings, as a message for the watch
 function forWatch() {
   return {
     Categories: loadCats().join(','),
-    Colors: coloursForWatch(),
     Splitting: isOn(SPLIT_KEY) ? 1 : 0,
     AskWhere: isOn(WHERE_KEY) ? 1 : 0,
     AskWhat: isOn(WHAT_KEY) ? 1 : 0,
@@ -151,16 +119,14 @@ function forWatch() {
 }
 
 function saveCats(list) {
-  var names = [], targets = {}, colours = {}, renamed = {};
+  var names = [], targets = {}, renamed = {};
   list.forEach(function (cat) {
     names.push(cat.name);
     if (cat.target) targets[cat.name] = Math.round(parseFloat(cat.target) * 100);
-    colours[cat.name] = cat.colour;
     if (cat.was && cat.was !== cat.name) renamed['_' + cat.was] = cat.name;
   });
   localStorage.setItem(CATS_KEY, JSON.stringify(names));
   localStorage.setItem(TARGETS_KEY, JSON.stringify(targets));
-  localStorage.setItem(COLOURS_KEY, JSON.stringify(colours));
   if (!Object.keys(renamed).length) return;
   // Past spends move to the new name
   spends.save(spends.load().map(function (s) {
@@ -190,8 +156,7 @@ function apply(result) {
 }
 
 module.exports = { SPLIT_KEY: SPLIT_KEY, WHERE_KEY: WHERE_KEY, WHAT_KEY: WHAT_KEY,
-  DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, COLOUR_CODES: COLOUR_CODES, loadCats: loadCats,
-  loadTargets: loadTargets, loadColours: loadColours, freeColour: freeColour, loadSort: loadSort, loadPay: loadPay,
-  loadTotalGraph: loadTotalGraph,
+  DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, loadCats: loadCats,
+  loadTargets: loadTargets, loadSort: loadSort, loadPay: loadPay, loadTotalGraph: loadTotalGraph,
   checkPay: checkPay, payPeriod: payPeriod, readCats: readCats, isOn: isOn, clearedAt: clearedAt,
   forWatch: forWatch, apply: apply };

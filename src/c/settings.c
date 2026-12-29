@@ -8,10 +8,20 @@ static const char *DEFAULT_CATS[] = {"Groceries", "Eating out", "Transport", "Le
 
 static char s_cats[MAX_CATS][NAME_SIZE];
 static int s_num_cats;
-static uint8_t s_colors[MAX_CATS];  // as GColor8. 0 until the phone sends them.
+
+// Each colour belongs to a place in the list, not to a category. The order keeps similar colours
+// apart: from the ones next to them, from the first one, which the last slice of a donut touches,
+// and most of all among the first nine. There are no reds or greens, because the graphs use those,
+// and no black or white. The same colours are in src/pkjs/settings.js.
+static const uint8_t COLORS[MAX_CATS] = {
+  GColorDukeBlueARGB8, GColorOrangeARGB8, GColorCyanARGB8, GColorVividVioletARGB8,
+  GColorLimerickARGB8, GColorRichBrilliantLavenderARGB8, GColorJazzberryJamARGB8, GColorYellowARGB8,
+  GColorVividCeruleanARGB8, GColorWindsorTanARGB8, GColorMagentaARGB8, GColorRajahARGB8,
+  GColorBlueMoonARGB8, GColorFashionMagentaARGB8, GColorPastelYellowARGB8, GColorTiffanyBlueARGB8,
+  GColorPurpleARGB8, GColorChromeYellowARGB8, GColorBabyBlueEyesARGB8, GColorDarkGrayARGB8
+};
 
 void cats_load(void) {
-  persist_read_data(KEY_COLORS, s_colors, sizeof(s_colors));
   s_num_cats = persist_read_int(KEY_NUM_CATS);
   if (s_num_cats > MAX_CATS) s_num_cats = MAX_CATS;
   for (int i = 0; i < s_num_cats; i++) {
@@ -50,21 +60,13 @@ bool cats_set(const char *text) {
 }
 
 GColor cats_color(int item) {
-  uint8_t color = s_colors[item] ? s_colors[item] : GColorVividCeruleanARGB8;
-  return (GColor){.argb = PBL_IF_COLOR_ELSE(color, GColorBlackARGB8)};
+  return (GColor){.argb = PBL_IF_COLOR_ELSE(COLORS[item], GColorBlackARGB8)};
 }
 GColor cats_text_color(int item) {
   // How bright each part of a colour is, and how much it counts for. Green looks the brightest.
   static const uint8_t LIGHT[] = {0, 1, 4, 11};
   GColor c = cats_color(item);
   return 2 * LIGHT[c.r] + 7 * LIGHT[c.g] + LIGHT[c.b] >= 20 ? GColorBlack : GColorWhite;
-}
-bool cats_set_colors(const uint8_t *data, int size) {
-  if (size > MAX_CATS) size = MAX_CATS;
-  if (memcmp(s_colors, data, size) == 0) return false;
-  memcpy(s_colors, data, size);
-  persist_write_data(KEY_COLORS, s_colors, sizeof(s_colors));
-  return true;
 }
 
 TotalGraph total_graph(void) { return persist_read_int(KEY_TOTAL_GRAPH); }

@@ -65,10 +65,7 @@ function pageScript(data) {
     var row = make('div', 'row');
     row.was = cat.was || '';
     row.grip = make('span', 'grip', '\u2630');
-    row.dot = make('button', 'dot');
-    row.dot.type = 'button';
-    row.dot.onclick = function () { openColours(row); };
-    setColour(row, cat.colour || freeColour(data.colourCodes, colours()));
+    row.dot = make('span', 'dot');
     row.name = make('input');
     row.name.value = cat.name;
     row.name.placeholder = 'Name';
@@ -92,33 +89,9 @@ function pageScript(data) {
     return row;
   }
 
-  // Colours
-  function colours() { return rows().map(function (row) { return row.colour; }); }
-  function setColour(row, colour) {
-    var name = data.colours.filter(function (c) { return c[0] === colour; })[0][1];
-    row.colour = colour;
-    row.dot.style.background = '#' + colour;
-    row.dot.setAttribute('aria-label', 'Colour: ' + name);
-  }
-  function openColours(row) {
-    var others = rows().filter(function (other) { return other !== row; });
-    el('colourFor').textContent = 'Colour for ' + (row.name.value.trim() || 'this category');
-    el('colours').textContent = '';
-    data.colours.forEach(function (c) {
-      var cell = make('div'), button = make('button', 'dot' + (c[0] === row.colour ? ' chosen' : ''));
-      var user = others.filter(function (other) { return other.colour === c[0]; })[0];
-      button.style.background = '#' + c[0];
-      button.setAttribute('aria-label', c[1]);
-      button.onclick = function () {
-        setColour(row, c[0]);
-        el('picker').hidden = true;
-        update();
-      };
-      cell.appendChild(button);
-      cell.appendChild(make('span', '', user ? user.name.value : ''));
-      el('colours').appendChild(cell);
-    });
-    el('picker').hidden = false;
+  // Each colour belongs to a place in the list, so they stay put when the rows move
+  function paint() {
+    rows().forEach(function (row, i) { row.dot.style.background = '#' + data.colours[i]; });
   }
 
   // Sorting. It happens once, when it is chosen; the menu goes back to My own order when the list
@@ -209,6 +182,7 @@ function pageScript(data) {
       if (row.nextElementSibling !== next) {
         sorted = 'own';
         el('sort').value = sorted;
+        paint();
       }
     }
     function move(e) { y = e.clientY; place(); }
@@ -235,7 +209,7 @@ function pageScript(data) {
   // Everything that Save would keep
   function settingsNow() {
     return { cats: rows().map(function (row) {
-      return { name: row.name.value, was: row.was, target: row.target.value, colour: row.colour };
+      return { name: row.name.value, was: row.was, target: row.target.value };
     }), sort: el('sort').value, pay: pay(), graph: el('graph').value, split: el('split').checked, where: el('where').checked,
       what: el('what').checked };
   }
@@ -250,6 +224,7 @@ function pageScript(data) {
   // Works out the period and the sums again, as the settings change
   function update() {
     var p = pay();
+    paint();
     el('sort').value = sorted !== 'own' && inOrder() ? sorted : 'own';
     el('dayBox').hidden = p.type !== 'month';
     el('dateBox').hidden = !byDate(p.type);
@@ -313,16 +288,13 @@ function pageScript(data) {
     row.name.focus();
   };
   el('reset').onclick = function () {
-    var old = rows(), used = colours();
+    var old = rows();
     data.defaults.forEach(function (name) {
       // Keep the target and the spends of a category that is already there
       var match = old.filter(function (row) {
         return row.name.value.trim().toLowerCase() === name.toLowerCase();
       })[0];
-      var colour = match ? match.colour : freeColour(data.colourCodes, used);
-      used.push(colour);
-      addRow({ name: name, was: match ? match.was : '', target: match ? match.target.value : '',
-        colour: colour });
+      addRow({ name: name, was: match ? match.was : '', target: match ? match.target.value : '' });
     });
     old.forEach(function (row) { body.removeChild(row); });
     update();
@@ -339,8 +311,6 @@ function pageScript(data) {
     result.cats = cats.list;
     finish(result);
   };
-  el('picker').onclick = function (e) { if (e.target === el('picker')) el('picker').hidden = true; };
-  el('closeColours').onclick = function () { el('picker').hidden = true; };
   el('copy').onclick = function () {
     el('csvBox').open = true;  // it can't be copied while it is hidden
     el('csv').select();
@@ -367,7 +337,7 @@ function watchHasColour() {
 
 // Makes the page's address
 function make() {
-  var list = spends.load(), targets = settings.loadTargets(), colours = settings.loadColours();
+  var list = spends.load(), targets = settings.loadTargets();
   var total = list.reduce(function (sum, s) { return sum + spends.share(s); }, 0);
   var data = {
     pay: settings.loadPay(),
@@ -375,11 +345,10 @@ function make() {
     defaults: settings.DEFAULT_CATS,
     cats: settings.loadCats().map(function (name) {
       var target = targets[name];
-      return { name: name, was: name, colour: colours[name],
+      return { name: name, was: name,
         target: target === undefined ? '' : spends.pounds(target).replace('.00', '') };
     }),
     colours: settings.COLOURS,
-    colourCodes: settings.COLOUR_CODES,
     sort: settings.loadSort(),
     stats: spends.stats(list),
     // The longest period is five weeks, so these are enough for any of the pay day choices
@@ -422,15 +391,7 @@ function make() {
     '.dragged{background:#0055aa;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.5)}' +
     '.dragged *,.dragged .remove{color:#fff}.dragged input{background:none;border-color:#fff}' +
     '.remove{height:38px;margin:0;padding:0;border:0;background:none;color:var(--soft);font-size:24px}' +
-    '.dot{width:28px;height:28px;margin:0 3px;padding:0;border:1px solid #888;border-radius:50%}' +
-    '#picker{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2;background:rgba(0,0,0,.5)}' +
-    '#picker>div{position:absolute;right:0;bottom:0;left:0;max-height:100%;overflow:auto;' +
-    'box-sizing:border-box;padding:16px 12px;background:var(--bg)}' +
-    '#colours{display:flex;flex-wrap:wrap;margin:12px 0}#colours div{width:20%;height:66px}' +
-    '#colours .dot{display:block;width:42px;height:42px;margin:0 auto}' +
-    '#colours .chosen{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--text)}' +
-    '#colours span{display:block;font-size:12px;color:var(--soft);text-align:center;overflow:hidden;' +
-    'white-space:nowrap;text-overflow:ellipsis}' +
+    '.dot{width:26px;height:26px;margin:0 3px;border:1px solid #888;border-radius:50%}' +
     '#saveBar{position:fixed;right:0;bottom:0;left:0;z-index:1;padding:8px 12px;background:var(--bg);' +
     'border-top:1px solid var(--line)}#problem{color:var(--bad)}#problem:not(:empty){padding:4px 0 8px}' +
     '#save{display:block;width:100%;margin:0;background:#0055aa;border-color:#0055aa;color:#fff}' +
@@ -462,10 +423,9 @@ function make() {
     '<button id="add">Add category</button><button id="reset">Reset categories</button>' +
     '<details><summary>How this works</summary>' +
     '<p>Hold a category anywhere, then drag to move it. The watch opens on the top one, and Up moves to the next.</p>' +
+    '<p>The colours are for the graphs on the watch. Each one belongs to a place in the list, so a category changes colour when it moves.</p>' +
     '<p>Targets are for each pay period, and can be blank. An amount over its target turns red.</p>' +
     '</details>' +
-    '<div id="picker" hidden><div><b id="colourFor"></b><div id="colours"></div>' +
-    '<button id="closeColours">Cancel</button></div></div>' +
 
     '<h2>When you add a spend</h2>' +
     checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
@@ -511,7 +471,7 @@ function make() {
     '<button id="really">Yes, delete everything</button><button id="keep">Cancel</button></div></section>' +
     '<div id="saveBar"><div id="problem"></div><button id="save">Save changes</button></div>' +
     '<script>' + settings.payPeriod.toString() + settings.readCats.toString() +
-    settings.freeColour.toString() + '(' + pageScript.toString() + ')(' +
+    '(' + pageScript.toString() + ')(' +
     JSON.stringify(data).replace(/</g, '\\u003c') + ');</script>';
 
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);

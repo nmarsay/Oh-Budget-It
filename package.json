@@ -13,7 +13,7 @@
     "watchapp": { "watchface": false },
     "capabilities": ["configurable"],
     "messageKeys": ["Time", "Amount", "Category", "Ready", "Categories", "Split", "Splitting", "Undo",
-      "Where", "What", "AskWhere", "AskWhat", "Cleared", "Budget", "Colors", "TotalGraph"],
+      "Where", "What", "AskWhere", "AskWhat", "Cleared", "Budget", "TotalGraph"],
     "resources": {
       "media": [
         { "type": "bitmap", "name": "IMAGE_MENU_ICON", "file": "images/icon.png", "menuIcon": true }
