@@ -147,7 +147,10 @@ static void draw_donut(GContext *ctx, GRect bounds, int shown) {
   if (picked < 0) return;
   // The others are half as deep, with white inside them, like the green and red on a ring
   int end = donut_angle(before, whole);
-  ring_fill_inner_half(ctx, bounds, GColorWhite, 0, end < shown ? end : shown);
+  if (end > shown) end = shown;
+  // Stop short of the last slice if it is the one picked, or a thin white line shows after it
+  if (picked_to == end && end < TRIG_MAX_ANGLE) end = picked_from;
+  ring_fill_inner_half(ctx, bounds, GColorWhite, 0, end);
   // Wide enough to see, however little was spent
   if (picked_to < picked_from + THINNEST) picked_to = picked_from + THINNEST;
   if (picked_to > TRIG_MAX_ANGLE) picked_to = TRIG_MAX_ANGLE;
