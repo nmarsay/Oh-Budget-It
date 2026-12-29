@@ -21,7 +21,7 @@ bool cats_set_colors(const uint8_t *data, int size);
 
 // How to draw the graph of the total: like the categories' graphs, or as a donut with a slice for
 // each category. The whole donut is either the target or what has been spent. The numbers are the
-// ones the phone sends.
+// ones the phone sends. Black and white watches always use the first.
 typedef enum { TOTAL_PROGRESS, TOTAL_BUDGET_DONUT, TOTAL_SPENDING_DONUT } TotalGraph;
 TotalGraph total_graph(void);
 void total_graph_set(int choice);

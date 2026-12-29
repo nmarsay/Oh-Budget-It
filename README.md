@@ -59,7 +59,7 @@ The total can be a donut instead, with a slice in each category's colour and no 
 - **Donut of my budget:** the whole ring is the target, and light grey is what is left. When you go over the target, the slices fill the ring.
 - **Donut of my spending:** the whole ring is what you have spent.
 
-Spends in categories you have removed are a dark grey slice. On black and white watches every slice is black, with white lines between them.
+Spends in categories you have removed are a dark grey slice. Black and white watches don't have the donuts, because only the colours tell the slices apart.
 
 The phone works out the amounts, in `src/pkjs/budget.js`, and the watch keeps the latest ones. Without the phone it adds new spends itself, and can move on to the next pay period once. On black and white watches, the ring is black up to what you have spent.
 

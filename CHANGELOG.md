@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The graph of the total can be a donut, with a slice for each category. The whole ring is either your budget or what you have spent. Choose it in the settings, under Display.
+- The graph of the total can be a donut, with a slice for each category. The whole ring is either your budget or what you have spent. Choose it in the settings, under Display. Black and white watches don't have the donuts.
 
 ## 2.4.0
 
