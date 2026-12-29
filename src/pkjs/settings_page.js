@@ -33,37 +33,37 @@ function pageScript(data) {
       'Oct', 'Nov', 'Dec'][date.getMonth()];
   }
 
-  // The category table. Each row keeps the name its spends were saved under.
+  // The categories. Each row keeps the name its spends were saved under.
   var body = el('rows');
   function rows() { return Array.prototype.slice.call(body.children); }
   function addRow(cat) {
-    var row = make('tr');
+    var row = make('div', 'row');
     row.was = cat.was || '';
-    row.grip = make('td', 'grip', '\u2630');
+    row.grip = make('span', 'grip', '\u2630');
     row.dot = make('button', 'dot');
     row.dot.type = 'button';
     row.dot.onclick = function () { openColours(row); };
     setColour(row, cat.colour || freeColour(data.firstColours, colours()));
-    row.name = make('input');
+    row.name = make('input', 'name');
     row.name.value = cat.name;
     row.name.placeholder = 'Name';
     row.name.setAttribute('aria-label', 'Category');
-    row.target = make('input', 'money');
+    row.target = make('input', 'target');
     row.target.value = cat.target;
     row.target.placeholder = '\u2013';
     row.target.setAttribute('inputmode', 'decimal');
     row.target.setAttribute('aria-label', 'Target');
-    row.spent = make('td', 'money');
+    row.spent = make('span', 'spent');
+    row.bar = make('div', 'bar');
+    row.bar.appendChild(make('i'));
     var remove = make('button', 'remove', '\u00d7');
     remove.type = 'button';
     remove.setAttribute('aria-label', 'Remove category');
     remove.onclick = function () { body.removeChild(row); update(); };
     row.name.oninput = row.target.oninput = update;
-    row.appendChild(row.grip);
-    row.appendChild(make('td')).appendChild(row.dot);
-    [row.name, row.target].forEach(function (input) { row.appendChild(make('td')).appendChild(input); });
-    row.appendChild(row.spent);
-    row.appendChild(make('td')).appendChild(remove);
+    [row.grip, row.dot, row.name, row.target, row.spent, remove, row.bar].forEach(function (part) {
+      row.appendChild(part);
+    });
     row.grip.addEventListener('pointerdown', function (e) { startDrag(e, row); });
     row.grip.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     body.appendChild(row);
@@ -90,6 +90,7 @@ function pageScript(data) {
       button.onclick = function () {
         setColour(row, c[0]);
         el('picker').hidden = true;
+        update();
       };
       cell.appendChild(button);
       cell.appendChild(make('span', '', user ? user.name.value : ''));
@@ -134,7 +135,7 @@ function pageScript(data) {
   function startDrag(e, row) {
     e.preventDefault();
     var y = e.clientY;
-    row.className = 'dragged';
+    row.className = 'row dragged';
     function middle(other) {
       var box = other.getBoundingClientRect();
       return box.top + box.height / 2;
@@ -153,12 +154,13 @@ function pageScript(data) {
     function move(e) { y = e.clientY; place(); }
     // Scroll when held near the top or bottom of the screen
     var timer = setInterval(function () {
-      var step = y < 60 ? -8 : y > window.innerHeight - 60 ? 8 : 0;
+      var step = y < 60 ? -8 : y > window.innerHeight - 120 ? 8 : 0;
       if (step) { window.scrollBy(0, step); place(); }
     }, 20);
     function stop() {
       clearInterval(timer);
-      row.className = '';
+      row.className = 'row';
+      update();
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', stop);
       document.removeEventListener('pointercancel', stop);
@@ -168,19 +170,52 @@ function pageScript(data) {
     document.addEventListener('pointercancel', stop);
   }
 
+  // The same as a graph on the watch: yellow for what is spent, a line at today's share of the
+  // target, and green or red between them
+  function drawBar(bar, target, spent, today) {
+    bar.hidden = !(target > 0 && today);
+    if (bar.hidden) return;
+    var share = Math.min(spent / target, 1) * 100, line = today * 100;
+    var from = Math.min(share, line) + '%', to = Math.max(share, line) + '%';
+    var gap = share < line ? '#00FF00 ' : '#FF0000 ';
+    bar.style.background = 'linear-gradient(to right,#FFFF00 ' + from + ',' + gap + from + ',' + gap + to +
+      ',var(--track) ' + to + ')';
+    bar.firstChild.style.left = line + '%';
+  }
+
+  // Everything that Save would keep
+  function settingsNow() {
+    return { cats: rows().map(function (row) {
+      return { name: row.name.value, was: row.was, target: row.target.value, colour: row.colour };
+    }), sort: el('sort').value, pay: pay(), split: el('split').checked, where: el('where').checked,
+      what: el('what').checked };
+  }
+  var saved;
+  function showSave() {
+    var changed = JSON.stringify(settingsNow()) !== saved;
+    el('save').disabled = !changed;
+    el('save').textContent = changed ? 'Save changes' : 'No changes to save';
+    el('problem').textContent = '';
+  }
+
   // Works out the period and the sums again, as the settings change
   function update() {
     var p = pay();
     el('sort').value = sorted !== 'own' && inOrder() ? sorted : 'own';
     el('dayBox').hidden = p.type !== 'month';
     el('dateBox').hidden = !byDate(p.type);
-    var sums = {}, total = 0, listed = 0, targets = 0;
-    el('period').textContent = 'Choose the date of one of your pay days.';
+    var sums = {}, total = 0, listed = 0, targets = 0, today = 0;
+    el('period').textContent = 'Choose your pay day below to see what you have spent.';
+    el('nextPay').textContent = '';
     if (!byDate(p.type) || p.date) {
       var period = payPeriod(p, new Date());
       var end = new Date(period.next.getFullYear(), period.next.getMonth(), period.next.getDate() - 1);
-      el('period').textContent = 'This period is ' + dayName(period.start) + ' to ' + dayName(end) +
-        '. Next pay day: ' + dayName(period.next) + '.';
+      // Rounded, as a day can be 23 or 25 hours when the clocks change
+      var days = Math.round((period.next - period.start) / 86400000);
+      var day = Math.round((new Date().setHours(0, 0, 0, 0) - period.start) / 86400000) + 1;
+      today = day / days;
+      el('period').textContent = dayName(period.start) + ' to ' + dayName(end) + ' \u00b7 day ' + day + ' of ' + days;
+      el('nextPay').textContent = 'Next pay day: ' + dayName(period.next);
       data.recent.forEach(function (s) {
         if (s[0] * 1000 < period.start.getTime() || s[0] * 1000 >= period.next.getTime()) return;
         sums['_' + s[2]] = (sums['_' + s[2]] || 0) + s[1];
@@ -195,7 +230,8 @@ function pageScript(data) {
       var spent = row.was || !taken[key] ? sums[key] || 0 : 0;
       taken[key] = true;
       row.spent.textContent = pounds(spent);
-      row.spent.className = 'money' + (target(row) < spent ? ' over' : '');
+      row.spent.className = 'spent' + (target(row) < spent ? ' over' : '');
+      drawBar(row.bar, target(row), spent, today);
       listed += spent;
       if (target(row) > 0) targets += target(row);
     });
@@ -203,7 +239,9 @@ function pageScript(data) {
     el('otherSpent').textContent = pounds(total - listed);
     el('targetTotal').textContent = targets ? pounds(targets) : '';
     el('spentTotal').textContent = pounds(total);
-    el('spentTotal').className = 'money' + (targets && total > targets ? ' over' : '');
+    el('spentTotal').className = 'spent' + (targets && total > targets ? ' over' : '');
+    drawBar(el('totalBar'), targets, total, today);
+    showSave();
   }
 
   el('pay').value = data.pay.type;
@@ -216,8 +254,11 @@ function pageScript(data) {
   el('day').value = data.pay.day;
   el('date').value = data.pay.date;
   el('pay').onchange = el('day').onchange = el('date').onchange = el('date').oninput = update;
+  ['split', 'where', 'what'].forEach(function (id) { el(id).onchange = showSave; });
   data.cats.forEach(addRow);
   update();
+  saved = JSON.stringify(settingsNow());
+  showSave();
 
   el('add').onclick = function () {
     var row = addRow({ name: '', target: '' });
@@ -238,29 +279,27 @@ function pageScript(data) {
     });
     old.forEach(function (row) { body.removeChild(row); });
     update();
-    el('note').textContent = 'These are the original categories. Press Save to use them.';
   };
   el('save').onclick = function () {
-    var cats = readCats(rows().map(function (row) {
-      return { name: row.name.value, was: row.was, target: row.target.value, colour: row.colour };
-    }));
-    var p = pay();
-    var problem = cats.problem || (byDate(p.type) && !p.date ? 'Choose the date of one of your pay days.' : '');
+    var result = settingsNow(), cats = readCats(result.cats);
+    var problem = cats.problem ||
+      (byDate(result.pay.type) && !result.pay.date ? 'Choose the date of one of your pay days.' : '');
     el('problem').textContent = problem;
     if (problem) return;
-    finish({ cats: cats.list, sort: el('sort').value, pay: p, split: el('split').checked, where: el('where').checked,
-      what: el('what').checked });
+    result.cats = cats.list;
+    finish(result);
   };
   el('picker').onclick = function (e) { if (e.target === el('picker')) el('picker').hidden = true; };
   el('closeColours').onclick = function () { el('picker').hidden = true; };
   el('copy').onclick = function () {
+    el('csvBox').open = true;  // it can't be copied while it is hidden
     el('csv').select();
     document.execCommand('copy');
     el('copy').textContent = 'Copied';
   };
   // Asked on the page, as some phones don't show a page's own pop-up questions
   function askDelete(asking) { el('sure').hidden = !asking; el('delete').hidden = asking; }
-  el('delete').onclick = function () { askDelete(true); el('sure').scrollIntoView(false); };
+  el('delete').onclick = function () { askDelete(true); el('sure').scrollIntoView(); };
   el('keep').onclick = function () { askDelete(false); };
   el('really').onclick = function () { finish({ clear: true }); };
 }
@@ -293,78 +332,102 @@ function make() {
 
   var html = '<!doctype html><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<style>body{font:16px sans-serif;padding:12px;margin:0;color:#222;background:#fff}' +
-    'h2{margin:32px 0 8px}h2:first-of-type{margin-top:0}[hidden]{display:none!important}' +
+    '<style>:root{color-scheme:light dark;--bg:#fff;--text:#222;--soft:#555;--line:#bbb;' +
+    '--button:#f2f2f2;--track:#ccc;--bad:#b00020;--drag:#cfe3f7}' +
+    '@media (prefers-color-scheme:dark){:root{--bg:#121212;--text:#eee;--soft:#aaa;--line:#555;' +
+    '--button:#2a2a2a;--track:#555;--bad:#ff8a95;--drag:#24405c}}' +
+    'body{font:16px sans-serif;padding:12px 12px 110px;margin:0;color:var(--text);background:var(--bg)}' +
+    'h2{margin:36px 0 8px}h2:first-of-type{margin-top:0}[hidden]{display:none!important}' +
     'textarea,select,input{font:16px sans-serif;box-sizing:border-box;padding:8px;' +
-    'border:1px solid #bbb;border-radius:6px;background:#fff;color:#222}textarea{width:100%}' +
-    'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid #bbb;' +
-    'border-radius:6px;background:#f2f2f2;color:#222}label{display:block;margin:16px 0 8px}' +
+    'border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text)}' +
+    'textarea{width:100%}label{display:block;margin:16px 0 8px}' +
     'input[type=checkbox]{width:22px;height:22px;margin:0 10px 0 0;vertical-align:middle}' +
-    '#save{display:block;width:100%;background:#0055aa;border-color:#0055aa;color:#fff}' +
-    'table{width:100%;border-collapse:collapse;table-layout:fixed}' +
-    'th{text-align:left;font-size:14px;color:#555;padding:4px}td{padding:3px 2px}' +
-    'td input{width:100%;padding:8px 5px}.money{text-align:right}td.money{font-size:15px}' +
-    '.grip{text-align:center;font-size:22px;color:#777;cursor:grab;touch-action:none;' +
-    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
-    '.dragged{background:#cfe3f7}.remove{width:28px;height:38px;margin:0;padding:0;border:0;' +
-    'background:none;color:#777;font-size:24px}tfoot td{padding:8px 4px}' +
-    '#totals td{border-top:2px solid #bbb;font-weight:bold}.over{color:#b00020;font-weight:bold}' +
-    '.dot{display:block;width:28px;height:28px;margin:0 auto;padding:0;border:1px solid #888;' +
-    'border-radius:50%}#picker{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1;' +
-    'background:rgba(0,0,0,.5)}#picker>div{position:absolute;right:0;bottom:0;left:0;' +
-    'max-height:100%;overflow:auto;box-sizing:border-box;padding:16px 12px;background:#fff}' +
+    'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
+    'border-radius:6px;background:var(--button);color:var(--text)}' +
+    'details{margin:12px 0;color:var(--soft)}summary{padding:6px 0}.soft{margin:4px 0;color:var(--soft)}' +
+    // A category: the bar goes on a line of its own, under the name and the target
+    '.row{display:flex;flex-wrap:wrap;align-items:center;padding:5px 0}.row input{padding:8px 5px}' +
+    '.grip,.remove{width:28px}.space{width:34px}.name{flex:1 1 0;min-width:0}' +
+    '.target{width:56px;margin-left:4px;text-align:right}.spent{width:72px;text-align:right;font-size:15px}' +
+    '.head,.head .spent{font-size:14px;color:var(--soft)}#totals{border-top:2px solid var(--line);font-weight:bold}' +
+    '#totals .target{width:80px}.over{color:var(--bad);font-weight:bold}' +
+    '.grip{text-align:center;font-size:22px;color:var(--soft);cursor:grab;touch-action:none;' +
+    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dragged{background:var(--drag)}' +
+    '.remove{height:38px;margin:0;padding:0;border:0;background:none;color:var(--soft);font-size:24px}' +
+    '.bar{position:relative;width:calc(100% - 90px);height:8px;margin:5px 28px 0 62px;border-radius:2px}' +
+    '.bar i{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-2px;background:#000}' +
+    '.dot{width:28px;height:28px;margin:0 3px;padding:0;border:1px solid #888;border-radius:50%}' +
+    '#picker{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2;background:rgba(0,0,0,.5)}' +
+    '#picker>div{position:absolute;right:0;bottom:0;left:0;max-height:100%;overflow:auto;' +
+    'box-sizing:border-box;padding:16px 12px;background:var(--bg)}' +
     '#colours{display:flex;flex-wrap:wrap;margin:12px 0}#colours div{width:20%;height:66px}' +
-    '#colours .dot{width:42px;height:42px}#colours .chosen{box-shadow:0 0 0 2px #fff,0 0 0 5px #222}' +
-    '#colours span{display:block;font-size:12px;color:#555;text-align:center;overflow:hidden;' +
+    '#colours .dot{display:block;width:42px;height:42px;margin:0 auto}' +
+    '#colours .chosen{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--text)}' +
+    '#colours span{display:block;font-size:12px;color:var(--soft);text-align:center;overflow:hidden;' +
     'white-space:nowrap;text-overflow:ellipsis}' +
-    '#problem{color:#b00020}#sure{border:2px solid #b00020;border-radius:6px;padding:12px}' +
-    '#delete{color:#b00020;border-color:#b00020;background:#fff}' +
+    '#saveBar{position:fixed;right:0;bottom:0;left:0;z-index:1;padding:8px 12px;background:var(--bg);' +
+    'border-top:1px solid var(--line)}#problem{color:var(--bad)}#problem:not(:empty){padding:4px 0 8px}' +
+    '#save{display:block;width:100%;margin:0;background:#0055aa;border-color:#0055aa;color:#fff}' +
+    '#save:disabled{background:var(--button);border-color:var(--line);color:var(--soft)}' +
+    '#sure{border:2px solid var(--bad);border-radius:6px;padding:12px}' +
+    '#delete{color:var(--bad);border-color:var(--bad);background:none}' +
     '#really{background:#b00020;border-color:#b00020;color:#fff}</style>' +
-    '<h2>Pay day</h2>' +
-    '<select id="pay"><option value="month">Monthly, on a date</option>' +
-    '<option value="lastwork">Monthly, last working day</option>' +
-    '<option value="week">Weekly</option><option value="fortnight">Every 2 weeks</option>' +
-    '<option value="four">Every 4 weeks</option></select>' +
-    '<label id="dayBox">Day of the month <select id="day"></select></label>' +
-    '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
-    '<p id="period"></p>' +
-    '<h2>Categories</h2>' +
-    '<p>Sort the list, or press and hold \u2630 and drag. The watch uses this order: it opens on the ' +
-    'top one, and Up moves to the next. Targets are for each pay period, and can be blank.</p>' +
+
+    '<h2>This pay period</h2><p id="period" class="soft"></p>' +
     '<label>Sort by <select id="sort"><option value="own">My own order</option>' +
     '<option value="name">Name</option><option value="target">Target</option>' +
     '<option value="spent">Spent, last month</option>' +
     '<option value="month">Number of spends, last month</option>' +
     '<option value="quarter">Number of spends, last 3 months</option>' +
     '<option value="year">Number of spends, last year</option></select></label>' +
-    '<table><colgroup><col style="width:28px"><col style="width:34px"><col>' +
-    '<col style="width:58px"><col style="width:72px"><col style="width:28px"></colgroup>' +
-    '<thead><tr><th></th><th></th><th>Category</th><th class="money">Target</th><th class="money">Spent</th>' +
-    '<th></th></tr></thead><tbody id="rows"></tbody><tfoot>' +
-    '<tr id="other"><td></td><td></td><td colspan="2">Other categories</td>' +
-    '<td id="otherSpent" class="money"></td><td></td></tr>' +
-    '<tr id="totals"><td></td><td></td><td>Total</td><td id="targetTotal" class="money"></td>' +
-    '<td id="spentTotal" class="money"></td><td></td></tr></tfoot></table>' +
-    '<button id="add">Add category</button><button id="reset">Reset categories</button><p id="note"></p>' +
+    '<div class="row head"><span class="grip"></span><span class="space"></span>' +
+    '<span class="name">Category</span><span class="target">Target</span>' +
+    '<span class="spent">Spent</span><span class="space" style="width:28px"></span></div>' +
+    '<div id="rows"></div>' +
+    '<div id="other" class="row"><span class="grip"></span><span class="space"></span>' +
+    '<span class="name">Other categories</span><span id="otherSpent" class="spent"></span>' +
+    '<span class="space" style="width:28px"></span></div>' +
+    '<div id="totals" class="row"><span class="grip"></span><span class="space"></span>' +
+    '<span class="name">Total</span><span id="targetTotal" class="target"></span>' +
+    '<span id="spentTotal" class="spent"></span><span class="space" style="width:28px"></span>' +
+    '<div id="totalBar" class="bar"><i></i></div></div>' +
+    '<button id="add">Add category</button><button id="reset">Reset categories</button>' +
+    '<details><summary>How this works</summary>' +
+    '<p>Hold \u2630 and drag to move a category. The watch opens on the top one, and Up moves to the next.</p>' +
+    '<p>Targets are for each pay period, and can be blank. On the bars, yellow is what you have spent and ' +
+    'the black line is today\'s share of the target. Green means you are under it, and red means over.</p>' +
+    '</details>' +
     '<div id="picker" hidden><div><b id="colourFor"></b><div id="colours"></div>' +
     '<button id="closeColours">Cancel</button></div></div>' +
+
+    '<h2>Pay day</h2>' +
+    '<select id="pay" aria-label="How often"><option value="month">Monthly, on a date</option>' +
+    '<option value="lastwork">Monthly, last working day</option>' +
+    '<option value="week">Weekly</option><option value="fortnight">Every 2 weeks</option>' +
+    '<option value="four">Every 4 weeks</option></select>' +
+    '<label id="dayBox">Day of the month <select id="day"></select></label>' +
+    '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
+    '<p id="nextPay" class="soft"></p>' +
+
     '<h2>On the watch</h2>' +
     checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
-    '<p>The watch then asks how many ways to split each one, from Personal (just you) and ' +
-    'Joint (two) up to Ten ways. When this is off, new spends are Personal.</p>' +
     checkbox('where', settings.WHERE_KEY, 'Ask where I spent it') +
     checkbox('what', settings.WHAT_KEY, 'Ask what I bought') +
-    '<p>You say the answers to the watch, or skip them. The phone app sends your voice over the ' +
-    'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p>' +
-    '<p id="problem"></p><button id="save">Save</button>' +
-    '<h2>All your spends</h2><p>Your total since you started: £' + spends.pounds(total) + '</p>' +
-    '<textarea id="csv" rows="10" readonly>' + escapeHtml(spends.makeCsv(list)) + '</textarea>' +
-    '<button id="copy">Copy CSV</button>' +
-    '<h2>Delete</h2><button id="delete">Delete all spending history</button>' +
+    '<details><summary>What these do</summary>' +
+    '<p>Splitting asks how many ways to split each spend, from Personal (just you) and Joint (two) up ' +
+    'to Ten ways. When it is off, new spends are Personal.</p>' +
+    '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
+    'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p></details>' +
+
+    '<h2>All your spends</h2><p class="soft">Total since you started: £' + spends.pounds(total) + '</p>' +
+    '<button id="copy">Copy CSV</button><details id="csvBox"><summary>Show the CSV</summary>' +
+    '<textarea id="csv" rows="10" readonly>' + escapeHtml(spends.makeCsv(list)) + '</textarea></details>' +
+    '<button id="delete">Delete all spending history</button>' +
     '<div id="sure" hidden><p><b>Delete all your spends (' + list.length + ')?</b> This can\'t be ' +
     'undone, so copy the CSV first if you might want them. Your categories, targets and pay day ' +
     'stay. Any other changes on this page won\'t be saved.</p>' +
     '<button id="really">Yes, delete everything</button><button id="keep">Cancel</button></div>' +
+    '<div id="saveBar"><div id="problem"></div><button id="save">Save changes</button></div>' +
     '<script>' + settings.payPeriod.toString() + settings.readCats.toString() +
     settings.freeColour.toString() + '(' + pageScript.toString() + ')(' +
     JSON.stringify(data).replace(/</g, '\\u003c') + ');</script>';
