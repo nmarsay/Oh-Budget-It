@@ -17,18 +17,18 @@ var CLEARED_KEY = 'cleared';   // when the history was last deleted, in seconds
 var DEFAULT_CATS = ['Groceries', 'Eating out', 'Transport', 'Leisure', 'Shopping', 'Holidays',
   'Charity', 'Bills', 'General'];
 
-// Colours for the categories, in the order the settings page shows them. The watch can show all
-// of these exactly. There are no reds or greens, because the graphs use those, and no black or
-// white. There are as many as the most categories, so that each can have its own.
-var COLOURS = [['FF5500', 'Orange'], ['FFAA55', 'Peach'], ['FFAA00', 'Amber'], ['FFFF00', 'Yellow'],
-  ['FFFFAA', 'Cream'], ['AAAA00', 'Olive'], ['00AAAA', 'Teal'], ['00FFFF', 'Cyan'],
-  ['00AAFF', 'Sky blue'], ['0055FF', 'Blue'], ['0000AA', 'Navy'], ['AAAAFF', 'Lilac'],
-  ['AA00FF', 'Violet'], ['AA00AA', 'Purple'], ['FF00FF', 'Magenta'], ['FF00AA', 'Pink'],
-  ['FFAAFF', 'Light pink'], ['AA0055', 'Berry'], ['AA5500', 'Brown'], ['555555', 'Grey']];
-// The order they are given out in, so that the first few look different from each other
-var FIRST_COLOURS = ['0055FF', 'FF5500', '00AAAA', 'FF00AA', 'FFAA00', '00FFFF', 'AA00FF', 'AA5500',
-  'FFFF00', '0000AA', 'FFAAFF', 'AAAA00', '00AAFF', 'AA00AA', '555555', 'FFAA55', 'AAAAFF',
-  'AA0055', 'FFFFAA', 'FF00FF'];
+// Colours for the categories. The watch can show all of these exactly. There are no reds or greens,
+// because the graphs use those, and no black or white. There are as many as the most categories, so
+// that each can have its own. Categories are given them in this order, so it keeps similar colours
+// apart: from the ones next to them, from the ones above and below in the settings page's rows of
+// five, and most of all among the first nine.
+var COLOURS = [['0000AA', 'Navy'], ['FF5500', 'Orange'], ['FFFF00', 'Yellow'], ['AA00FF', 'Violet'],
+  ['FFAAFF', 'Light pink'], ['AAAA00', 'Olive'], ['0055FF', 'Blue'], ['FF00AA', 'Pink'],
+  ['00FFFF', 'Cyan'], ['555555', 'Grey'], ['FF00FF', 'Magenta'], ['FFAA55', 'Peach'],
+  ['00AAFF', 'Sky blue'], ['AA0055', 'Berry'], ['FFFFAA', 'Cream'], ['00AAAA', 'Teal'],
+  ['AA00AA', 'Purple'], ['FFAA00', 'Amber'], ['AAAAFF', 'Lilac'], ['AA5500', 'Brown']];
+var COLOUR_CODES = COLOURS.map(function (colour) { return colour[0]; });
+
 function loadCats() {
   try {
     var list = JSON.parse(localStorage.getItem(CATS_KEY));
@@ -50,7 +50,7 @@ function loadColours() {
   try { saved = JSON.parse(localStorage.getItem(COLOURS_KEY)) || {}; } catch (e) {}
   var used = cats.map(function (name) { return saved[name]; });
   cats.forEach(function (name) {
-    colours[name] = FIRST_COLOURS.indexOf(saved[name]) >= 0 ? saved[name] : freeColour(FIRST_COLOURS, used);
+    colours[name] = COLOUR_CODES.indexOf(saved[name]) >= 0 ? saved[name] : freeColour(COLOUR_CODES, used);
     used.push(colours[name]);
   });
   return colours;
@@ -190,7 +190,7 @@ function apply(result) {
 }
 
 module.exports = { SPLIT_KEY: SPLIT_KEY, WHERE_KEY: WHERE_KEY, WHAT_KEY: WHAT_KEY,
-  DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, FIRST_COLOURS: FIRST_COLOURS, loadCats: loadCats,
+  DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, COLOUR_CODES: COLOUR_CODES, loadCats: loadCats,
   loadTargets: loadTargets, loadColours: loadColours, freeColour: freeColour, loadSort: loadSort, loadPay: loadPay,
   loadTotalGraph: loadTotalGraph,
   checkPay: checkPay, payPeriod: payPeriod, readCats: readCats, isOn: isOn, clearedAt: clearedAt,

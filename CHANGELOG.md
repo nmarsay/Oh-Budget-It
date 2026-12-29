@@ -4,6 +4,7 @@
 
 - The graph of the total can be a donut, with a slice for each category. The whole ring is either your budget or what you have spent. Choose it in the settings, under Display. Black and white watches don't have the donuts.
 - The category graphs no longer have a thin white circle between the middle and the ring.
+- The category colours are in a new order, so that ones next to each other are easy to tell apart. New categories are given colours in that order.
 
 ## 2.4.0
 
