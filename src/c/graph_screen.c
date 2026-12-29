@@ -29,14 +29,40 @@ static Graph s_graphs[2];     // these have layers only while the screen is open
 static AppTimer *s_timer;
 static Budget s_budget;
 static bool s_known;          // whether there is a budget to show
+static TotalGraph s_total;    // how to draw the total
 static int s_line;            // 0 for the total, then the categories
 static Tween s_spent;         // how far round the ring the spending reaches, for that line
 static Tween s_turn;          // how far the wheel still has to turn to get to that line
 
 static bool has_target(int line) { return s_known && s_budget.lines[line].target > 0; }
 
+static bool is_donut(int line) { return line == 0 && s_known && s_total != TOTAL_PROGRESS; }
+
+// The donut has a slice for each category, then one for spends in categories that were removed.
+// Undoing an old spend can leave less than nothing, which has no slice.
+static int slice_spent(int slice) {
+  int spent = s_budget.lines[0].spent;
+  if (slice < cats_count()) spent = s_budget.lines[slice + 1].spent;
+  else for (int i = 0; i < cats_count(); i++) spent -= slice_spent(i);
+  return spent > 0 ? spent : 0;
+}
+static int slices_spent(void) {
+  int spent = 0;
+  for (int i = 0; i <= cats_count(); i++) spent += slice_spent(i);
+  return spent;
+}
+// What the whole donut stands for. When it is over the target, that is what has been spent.
+static int donut_whole(void) {
+  int spent = slices_spent(), target = s_budget.lines[0].target;
+  return s_total == TOTAL_BUDGET_DONUT && target > spent ? target : spent;
+}
+static int donut_angle(int spent, int whole) {
+  return whole ? (int64_t)TRIG_MAX_ANGLE * spent / whole : 0;
+}
+
 // More than a full turn when it is over the target, up to two
 static int spent_angle(int line) {
+  if (is_donut(line)) return donut_angle(slices_spent(), donut_whole());
   if (!has_target(line)) return 0;
   int target = s_budget.lines[line].target, spent = s_budget.lines[line].spent;
   if (spent < 0) return 0;
@@ -75,6 +101,26 @@ static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   ring_mark(ctx, bounds, today, RING_FULL, PBL_IF_COLOR_ELSE(5, 3), GColorBlack);
 }
 
+// Shows the slices up to an angle, so that they can fill the ring one after another
+static void draw_donut(GContext *ctx, GRect bounds, int shown) {
+  int whole = donut_whole(), starts[MAX_CATS + 2], count = 0, before = 0;
+  ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
+  for (int i = 0; i <= cats_count(); i++) {
+    int from = donut_angle(before, whole);
+    before += slice_spent(i);
+    int to = donut_angle(before, whole);
+    if (to > shown) to = shown;
+    GColor color = i < cats_count() ? cats_color(i) : GColorDarkGray;
+    ring_fill(ctx, bounds, PBL_IF_COLOR_ELSE(color, GColorBlack), from, to);
+    // A line would hide a very thin slice
+    if (to - from > TRIG_MAX_ANGLE / 90) starts[count++] = from;
+  }
+  if (count < 2) return;
+  for (int i = 0; i < count; i++) {
+    ring_mark(ctx, bounds, starts[i], RING_FULL, bounds.size.w >= 200 ? 3 : 2, GColorWhite);
+  }
+}
+
 // The middle is the category's colour, or white for the total and on black and white watches
 static GColor middle_color(int line) {
   return PBL_IF_COLOR_ELSE(line ? cats_color(line - 1) : GColorWhite, GColorWhite);
@@ -103,6 +149,9 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
   if (!s_known) {
     strcpy(first, "No totals yet");
     strcpy(second, "Open by phone");
+  } else if (is_donut(number) && s_total == TOTAL_SPENDING_DONUT) {
+    snprintf(first, sizeof(first), "£%d.%02d spent", spent / 100, abs(spent % 100));
+    count = 2;
   } else if (!has_target(number)) {
     snprintf(first, sizeof(first), "£%d.%02d spent", spent / 100, abs(spent % 100));
     strcpy(second, "No target");
@@ -128,7 +177,8 @@ static void draw(Layer *layer, GContext *ctx) {
   const Graph *graph = &s_graphs[layer == s_graphs[1].layer];
   int line = graph->line;
   int spent = line == s_line ? s_spent.now : spent_angle(line);
-  if (has_target(line)) draw_ring(ctx, bounds, line, spent);
+  if (is_donut(line)) draw_donut(ctx, bounds, spent);
+  else if (has_target(line)) draw_ring(ctx, bounds, line, spent);
   else ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
   draw_middle(ctx, bounds, line);
   if (PBL_IF_ROUND_ELSE(graph->moving, false)) ring_cut_corners(ctx, bounds, BEHIND);
@@ -187,6 +237,7 @@ static void clicks(void *ctx) {
 void graph_screen_refresh(void) {
   if (!s_graphs[0].layer) return;
   s_known = budget_load(&s_budget);
+  s_total = total_graph();
   if (s_line > cats_count()) {
     s_line = 0;
     tween_jump(&s_turn, 0);

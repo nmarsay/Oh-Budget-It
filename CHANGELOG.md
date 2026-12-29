@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The graph of the total can be a donut, with a slice for each category. The whole ring is either your budget or what you have spent. Choose it in the settings, under Display.
+
+## 2.4.0
+
 - The highlight bar in the category list is the colour of the category, and stays that colour when you choose how to split the spend.
 - In each category's graph, the middle and the spent part of the ring are the category's colour, in place of white and yellow. The total has a white middle and a dark grey ring.
 - When you go over a target, its graph says so in a sentence, such as "Eating out is £24.00 over the budget of £100.00".

@@ -51,6 +51,8 @@ static void received(DictionaryIterator *it, void *ctx) {
   receive_setting(it, MESSAGE_KEY_Splitting, KEY_SPLITTING);
   receive_setting(it, MESSAGE_KEY_AskWhere, KEY_ASK_WHERE);
   receive_setting(it, MESSAGE_KEY_AskWhat, KEY_ASK_WHAT);
+  Tuple *total = dict_find(it, MESSAGE_KEY_TotalGraph);
+  if (total) total_graph_set(total->value->int32);
   // When the history was last deleted on the phone
   Tuple *cleared = dict_find(it, MESSAGE_KEY_Cleared);
   if (cleared) history_clear(cleared->value->int32);
