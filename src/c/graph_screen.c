@@ -291,15 +291,16 @@ static void check_place(void) {
   if (s_place > last) s_place = last;
   if (s_place < 0) s_place = 0;
 }
-// Up goes to the next category, as it does in the list of them. The budget donut goes round all its
-// slices, then its total. The spending donut scrolls its names, so there Up goes up.
+// Up goes to the next category, as it does in the list of them. On the budget donut, Down goes
+// clockwise round all the slices, then the total, and Up goes back. The spending donut scrolls its
+// names, so there Up goes up.
 static void press(int by) {
   if (!is_donut(0)) {
     move(by);
     return;
   }
   int slices[MAX_CATS + 1], places = 1 + find_slices(slices);
-  if (s_total == TOTAL_BUDGET_DONUT) s_place = (s_place + by + places) % places;
+  if (s_total == TOTAL_BUDGET_DONUT) s_place = (s_place - by + places) % places;
   else s_place -= by;
   check_place();
   place();
