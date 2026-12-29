@@ -54,14 +54,12 @@ function pageScript(data) {
     row.target.setAttribute('inputmode', 'decimal');
     row.target.setAttribute('aria-label', 'Target');
     row.spent = make('span', 'spent');
-    row.bar = make('div', 'bar');
-    row.bar.appendChild(make('i'));
     var remove = make('button', 'remove', '\u00d7');
     remove.type = 'button';
     remove.setAttribute('aria-label', 'Remove category');
     remove.onclick = function () { body.removeChild(row); update(); };
     row.name.oninput = row.target.oninput = update;
-    [row.grip, row.dot, row.name, row.target, row.spent, remove, row.bar].forEach(function (part) {
+    [row.grip, row.dot, row.name, row.target, row.spent, remove].forEach(function (part) {
       row.appendChild(part);
     });
     row.grip.addEventListener('pointerdown', function (e) { startDrag(e, row); });
@@ -170,19 +168,6 @@ function pageScript(data) {
     document.addEventListener('pointercancel', stop);
   }
 
-  // The same as a graph on the watch: yellow for what is spent, a line at today's share of the
-  // target, and green or red between them
-  function drawBar(bar, target, spent, today) {
-    bar.hidden = !(target > 0 && today);
-    if (bar.hidden) return;
-    var share = Math.min(spent / target, 1) * 100, line = today * 100;
-    var from = Math.min(share, line) + '%', to = Math.max(share, line) + '%';
-    var gap = share < line ? '#00FF00 ' : '#FF0000 ';
-    bar.style.background = 'linear-gradient(to right,#FFFF00 ' + from + ',' + gap + from + ',' + gap + to +
-      ',var(--track) ' + to + ')';
-    bar.firstChild.style.left = line + '%';
-  }
-
   // Everything that Save would keep
   function settingsNow() {
     return { cats: rows().map(function (row) {
@@ -204,7 +189,7 @@ function pageScript(data) {
     el('sort').value = sorted !== 'own' && inOrder() ? sorted : 'own';
     el('dayBox').hidden = p.type !== 'month';
     el('dateBox').hidden = !byDate(p.type);
-    var sums = {}, total = 0, listed = 0, targets = 0, today = 0;
+    var sums = {}, total = 0, listed = 0, targets = 0;
     el('period').textContent = 'Choose your pay day below to see what you have spent.';
     el('nextPay').textContent = '';
     if (!byDate(p.type) || p.date) {
@@ -213,7 +198,6 @@ function pageScript(data) {
       // Rounded, as a day can be 23 or 25 hours when the clocks change
       var days = Math.round((period.next - period.start) / 86400000);
       var day = Math.round((new Date().setHours(0, 0, 0, 0) - period.start) / 86400000) + 1;
-      today = day / days;
       el('period').textContent = dayName(period.start) + ' to ' + dayName(end) + ' \u00b7 day ' + day + ' of ' + days;
       el('nextPay').textContent = 'Next pay day: ' + dayName(period.next);
       data.recent.forEach(function (s) {
@@ -231,7 +215,6 @@ function pageScript(data) {
       taken[key] = true;
       row.spent.textContent = pounds(spent);
       row.spent.className = 'spent' + (target(row) < spent ? ' over' : '');
-      drawBar(row.bar, target(row), spent, today);
       listed += spent;
       if (target(row) > 0) targets += target(row);
     });
@@ -240,7 +223,6 @@ function pageScript(data) {
     el('targetTotal').textContent = targets ? pounds(targets) : '';
     el('spentTotal').textContent = pounds(total);
     el('spentTotal').className = 'spent' + (targets && total > targets ? ' over' : '');
-    drawBar(el('totalBar'), targets, total, today);
     showSave();
   }
 
@@ -333,9 +315,9 @@ function make() {
   var html = '<!doctype html><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>:root{color-scheme:light dark;--bg:#fff;--text:#222;--soft:#555;--line:#bbb;' +
-    '--button:#f2f2f2;--track:#ccc;--bad:#b00020;--drag:#cfe3f7}' +
+    '--button:#f2f2f2;--bad:#b00020}' +
     '@media (prefers-color-scheme:dark){:root{--bg:#121212;--text:#eee;--soft:#aaa;--line:#555;' +
-    '--button:#2a2a2a;--track:#555;--bad:#ff8a95;--drag:#24405c}}' +
+    '--button:#2a2a2a;--bad:#ff8a95}}' +
     'body{font:16px sans-serif;padding:12px 12px 110px;margin:0;color:var(--text);background:var(--bg)}' +
     'h2{margin:36px 0 8px}h2:first-of-type{margin-top:0}[hidden]{display:none!important}' +
     'textarea,select,input{font:16px sans-serif;box-sizing:border-box;padding:8px;' +
@@ -345,17 +327,17 @@ function make() {
     'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
     'border-radius:6px;background:var(--button);color:var(--text)}' +
     'details{margin:12px 0;color:var(--soft)}summary{padding:6px 0}.soft{margin:4px 0;color:var(--soft)}' +
-    // A category: the bar goes on a line of its own, under the name and the target
-    '.row{display:flex;flex-wrap:wrap;align-items:center;padding:5px 0}.row input{padding:8px 5px}' +
+    '.row{display:flex;align-items:center;padding:5px 0}.row input{padding:8px 5px}' +
     '.grip,.remove{width:28px}.space{width:34px}.name{flex:1 1 0;min-width:0}' +
     '.target{width:56px;margin-left:4px;text-align:right}.spent{width:72px;text-align:right;font-size:15px}' +
     '.head,.head .spent{font-size:14px;color:var(--soft)}#totals{border-top:2px solid var(--line);font-weight:bold}' +
     '#totals .target{width:80px}.over{color:var(--bad);font-weight:bold}' +
     '.grip{text-align:center;font-size:22px;color:var(--soft);cursor:grab;touch-action:none;' +
-    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dragged{background:var(--drag)}' +
+    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
+    // The one being moved. Its boxes are see-through, so the colour fills the whole row.
+    '.dragged{background:#0055aa;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.5)}' +
+    '.dragged *,.dragged .remove{color:#fff}.dragged input{background:none;border-color:#fff}' +
     '.remove{height:38px;margin:0;padding:0;border:0;background:none;color:var(--soft);font-size:24px}' +
-    '.bar{position:relative;width:calc(100% - 90px);height:8px;margin:5px 28px 0 62px;border-radius:2px}' +
-    '.bar i{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-2px;background:#000}' +
     '.dot{width:28px;height:28px;margin:0 3px;padding:0;border:1px solid #888;border-radius:50%}' +
     '#picker{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2;background:rgba(0,0,0,.5)}' +
     '#picker>div{position:absolute;right:0;bottom:0;left:0;max-height:100%;overflow:auto;' +
@@ -389,13 +371,11 @@ function make() {
     '<span class="space" style="width:28px"></span></div>' +
     '<div id="totals" class="row"><span class="grip"></span><span class="space"></span>' +
     '<span class="name">Total</span><span id="targetTotal" class="target"></span>' +
-    '<span id="spentTotal" class="spent"></span><span class="space" style="width:28px"></span>' +
-    '<div id="totalBar" class="bar"><i></i></div></div>' +
+    '<span id="spentTotal" class="spent"></span><span class="space" style="width:28px"></span></div>' +
     '<button id="add">Add category</button><button id="reset">Reset categories</button>' +
     '<details><summary>How this works</summary>' +
     '<p>Hold \u2630 and drag to move a category. The watch opens on the top one, and Up moves to the next.</p>' +
-    '<p>Targets are for each pay period, and can be blank. On the bars, yellow is what you have spent and ' +
-    'the black line is today\'s share of the target. Green means you are under it, and red means over.</p>' +
+    '<p>Targets are for each pay period, and can be blank. An amount over its target turns red.</p>' +
     '</details>' +
     '<div id="picker" hidden><div><b id="colourFor"></b><div id="colours"></div>' +
     '<button id="closeColours">Cancel</button></div></div>' +
