@@ -37,7 +37,7 @@ Open the app on the watch, then open its settings in the Pebble phone app. There
 - **Removing** a category keeps its spends, which are added up as "Other categories".
 - **Reset categories** brings back the original list. Categories that are in both lists keep their targets.
 
-You can have up to 20 categories, with up to 23 letters in each name.
+You can have up to 20 categories, with up to 10 characters in each name, counting spaces. That fits every screen of a Round 2 at its Larger text size. A longer name from an older version ends in dots on the watch, and has to be shortened the next time you save the settings.
 
 The original list is `DEFAULT_CATS`, in both `src/c/settings.c` and `src/pkjs/settings.js`.
 
@@ -82,7 +82,7 @@ The ring fills as the amount goes up, then empties and changes colour at 1, 10, 
 
 ## Other watches
 
-The app builds for every Pebble except the original and the Pebble Steel (`aplite`), which have little memory and no microphone. Version 1.8.0 was the last to support them. Sizes in the code are for the Round 2 (`gabbro`), and `amount_view_scale()` converts them for other screens, so use it for any new layout. Text that is too wide for a screen steps down a size.
+The app builds for every Pebble except the original and the Pebble Steel (`aplite`), which have little memory and no microphone. Version 1.8.0 was the last to support them. Sizes in the code are for the Round 2 (`gabbro`), and `amount_view_scale()` converts them for other screens, so use it for any new layout. Amounts and messages that are too wide for a screen step down a size, but category names are all the same size.
 
 The other watches have only been tested in the emulator. To stop supporting one, remove it from `targetPlatforms` in `package.json`.
 

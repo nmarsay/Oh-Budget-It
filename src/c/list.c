@@ -42,13 +42,12 @@ static void pick_row(MenuLayer *m, MenuIndex *i, void *c) {
   list->pick(item_in_row(list, i->row));
 }
 
-// The largest size in which every name fits, but no smaller than the other text
+// The largest size with room for a name, but no smaller than the other text
 static void choose_row_font(List *list, int width) {
   // On round screens, names have to fit the rows above and below the selected one
   Space space = {.width = width - 2 * row_indent(width), .radius = PBL_IF_ROUND_ELSE(width / 2, 0),
                  .from_middle = (g_sizes->selected_height + g_sizes->row_height) / 2};
-  Font font = usable_font(g_sizes->row, g_sizes->title);
-  for (int i = 0; i < list->count(); i++) font = fit_bold(font, list->name(i), space);
+  Font font = fit_name(usable_font(g_sizes->row, g_sizes->title), space);
   list->font = font.height < g_sizes->title.height ? g_sizes->title : font;
 }
 static void start_at_bottom(const List *list) {
@@ -85,7 +84,6 @@ Window *list_create(List *list) {
 
 void list_refresh(List *list) {
   if (!list->menu) return;
-  choose_row_font(list, layer_get_bounds(menu_layer_get_layer(list->menu)).size.w);
   menu_layer_reload_data(list->menu);
   start_at_bottom(list);
 }

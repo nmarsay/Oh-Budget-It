@@ -38,7 +38,7 @@ static void load(Window *w) {
   if (s_shown) describe(s_buffer, sizeof(s_buffer), "Remove?", &last);
   else snprintf(s_buffer, sizeof(s_buffer), "There is\nnothing\nto undo");
   Font font = g_sizes->done;
-  s_text = text_three_lines(root, s_buffer, &font);
+  s_text = text_three_lines(root, s_buffer, s_shown, &font);
   // Just below the three lines
   s_hint = text_hint_line(root, font.height * 3 / 2 + g_sizes->hint.height * 3 / 4,
                           s_shown ? "Select: yes" : "Select: back");

@@ -1,8 +1,8 @@
 #include "text.h"
 
 // Text sizes for the watch's Text Size setting. The amount itself stays the same.
-// The category list has the row heights of the Round 2's own app menu. Text that is too
-// wide for a smaller screen steps down a size; see fit_font().
+// The category list has the row heights of the Round 2's own app menu. Amounts and messages
+// that are too wide for the screen step down a size; see fit_font().
 static const TextSizes TEXT_SMALL = {
   .title = {FONT_KEY_GOTHIC_18_BOLD, 18}, .hint = {FONT_KEY_GOTHIC_14, 14},
   .row = {FONT_KEY_GOTHIC_18_BOLD, 18}, .done = {FONT_KEY_GOTHIC_24_BOLD, 24},
@@ -65,6 +65,8 @@ Font fit_bold(Font font, const char *text, Space space) {
 Font fit_plain(Font font, const char *text, Space space) {
   return fit_font(font, PLAIN_FONTS, ARRAY_LENGTH(PLAIN_FONTS), text, space);
 }
+// This is about as wide as names of 10 letters get
+Font fit_name(Font font, Space space) { return fit_bold(font, "Takeaways", space); }
 
 // The Time 2 and Round 2 report their Small, Medium and Large settings one step up
 static const TextSizes *sizes_for(PreferredContentSize size, int screen_width) {
@@ -93,7 +95,7 @@ TextLayer *text_label(Layer *root, int middle, int lines, Font font) {
 }
 
 // Three centred lines, in the largest font, from this one down, in which each of them fits
-TextLayer *text_three_lines(Layer *root, const char *text, Font *font) {
+TextLayer *text_three_lines(Layer *root, const char *text, bool ends_in_name, Font *font) {
   GSize size = layer_get_bounds(root).size;
   int mid = size.h / 2;
   char line[32];
@@ -106,10 +108,11 @@ TextLayer *text_three_lines(Layer *root, const char *text, Font *font) {
     start += length + 1;
     Space space = {.width = size.w - 4, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0),
                    .from_middle = i == 1 ? 0 : font->height};
-    *font = fit_bold(*font, line, space);
+    *font = ends_in_name && i == 2 ? fit_name(*font, space) : fit_bold(*font, line, space);
   }
   // The second line goes in the middle of the screen
   TextLayer *t = text_label(root, mid - font->height, 3, *font);
+  text_layer_set_overflow_mode(t, GTextOverflowModeTrailingEllipsis);
   text_layer_set_text(t, text);
   return t;
 }
@@ -134,8 +137,7 @@ void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
                     (Space){.radius = radius, .from_middle = abs(line_down(i, count, font))});
   }
   int name_down = line_down(0, count, font);
-  Font name_font = fit_bold(font, lines[0],
-                            (Space){.radius = radius, .from_middle = abs(name_down)});
+  Font name_font = fit_name(font, (Space){.radius = radius, .from_middle = abs(name_down)});
   graphics_context_set_text_color(ctx, color);
   draw_line(ctx, middle, radius, name_down, lines[0], name_font);
   for (int i = 1; i < count; i++) {
