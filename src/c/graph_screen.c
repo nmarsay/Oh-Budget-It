@@ -3,6 +3,8 @@
 #include "menus.h"
 #include "ring.h"
 #include "screens.h"
+#include "settings.h"
+#include "storage_keys.h"
 #include "text.h"
 #include "tween.h"
 
@@ -34,12 +36,26 @@ static AppTimer *s_timer;
 static Budget s_budget;
 static bool s_known;          // whether there is a budget to show
 static TotalGraph s_total;    // how to draw the total
+static bool s_skipping;       // whether to leave out categories with no target
 static int s_line;            // 0 for the total, then the categories. Always 0 with a donut.
 static int s_place;           // where Up and Down have got to on a donut; see press()
 static Tween s_spent;         // how far round the ring the spending reaches, for that line
 static Tween s_turn;          // how far the wheel still has to turn to get to that line
 
 static bool has_target(int line) { return s_known && s_budget.lines[line].target > 0; }
+
+// The total is always on the wheel
+static bool is_on_wheel(int line) {
+  return line == 0 || !s_skipping || !s_known || has_target(line);
+}
+// The line that is this many places round the wheel from another one
+static int line_from(int line, int places) {
+  int lines = 1 + cats_count(), step = places < 0 ? lines - 1 : 1;
+  for (int i = abs(places); i > 0; i--) {
+    do line = (line + step) % lines; while (!is_on_wheel(line));
+  }
+  return line;
+}
 
 // Only colours tell the slices apart, so black and white watches never draw a donut
 static bool is_donut(int line) {
@@ -250,12 +266,12 @@ static void place(void) {
   GRect bounds = layer_get_bounds(window_get_root_layer(s_window));
   // They are a screen's height apart when one is at the front, and further as they pass
   int radius = bounds.size.h * TRIG_MAX_RATIO / sin_lookup(STEP);
-  int lines = 1 + cats_count(), back = -s_turn.now;
+  int back = -s_turn.now;
   int first = back >= 0 ? back / STEP : -((STEP - 1 - back) / STEP);  // rounded down
   for (int i = 0; i < 2; i++) {
     Graph *graph = &s_graphs[i];
     int angle = (first + i) * STEP + s_turn.now;
-    graph->line = ((s_line + first + i) % lines + lines) % lines;
+    graph->line = line_from(s_line, first + i);
     graph->moving = angle != 0;
     bounds.origin.x = radius * cos_lookup(angle) / TRIG_MAX_RATIO - radius;
     bounds.origin.y = -radius * sin_lookup(angle) / TRIG_MAX_RATIO;
@@ -277,8 +293,9 @@ static void animate(void) {
 }
 
 static void move(int by) {
-  int lines = 1 + cats_count();
-  s_line = (s_line + by + lines) % lines;
+  int line = line_from(s_line, by);
+  if (line == s_line) return;  // the total is the only one
+  s_line = line;
   tween_jump(&s_spent, spent_angle(s_line));
   tween_jump(&s_turn, s_turn.now + by * STEP);  // from where it had got to
   tween_to(&s_turn, 0, TURN_MS);
@@ -319,8 +336,9 @@ void graph_screen_refresh(void) {
   s_known = budget_load(&s_budget);
   if (s_total != total_graph()) s_place = 0;
   s_total = total_graph();
+  s_skipping = setting_is_on(KEY_SKIP_NO_TARGET);
   check_place();
-  if (s_line > cats_count() || is_donut(0)) {
+  if (s_line > cats_count() || is_donut(0) || !is_on_wheel(s_line)) {
     s_line = 0;
     tween_jump(&s_turn, 0);
   }

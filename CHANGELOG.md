@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The graph of the total can be a donut, with a slice for each category. The whole ring is either your budget or what you have spent. Up and Down go round the slices of your budget, or scroll the names of what you have spent on. Choose it in the settings, under Display. Black and white watches don't have the donuts.
+- A new setting under Display leaves out the graphs of categories with no target.
 - The category graphs no longer have a thin white circle between the middle and the ring.
 - The green and red parts of the ring are as deep as the marks for the days, with white inside them, so they are easier to tell apart from the category's colour.
 - Each colour now belongs to a place in the category list, in an order that keeps neighbouring colours easy to tell apart. The order stays the same when you move categories, so you no longer choose a colour for each one.

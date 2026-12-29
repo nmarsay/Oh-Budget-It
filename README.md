@@ -54,6 +54,8 @@ Press Select twice on 0.00 to see how you are doing in this pay period. It start
 
 The total compares all your spending with all your targets added together, so it works best when every category has a target. A category without one has a blank ring and shows what you have spent. Only your share of split spends counts.
 
+To leave out the categories with no target, turn that on in the app's settings, under Display. Their spends still count in the total.
+
 The total can be a donut instead, with a slice in each category's colour and no marks. Choose it in the app's settings, under Display:
 
 - **Donut of my budget:** the whole ring is the target, and light grey is what is left. When you go over the target, the slices fill the ring. It starts with all the slices and your total. Down goes clockwise round the slices one at a time, and Up goes back, to show each one's name, what you have spent, and how much of its target that is. The other slices are half as deep, with white inside them.

@@ -210,9 +210,11 @@ function pageScript(data) {
   function settingsNow() {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
-    }), sort: el('sort').value, pay: pay(), graph: el('graph').value, split: el('split').checked, where: el('where').checked,
-      what: el('what').checked };
+    }), sort: el('sort').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
+      split: el('split').checked, where: el('where').checked, what: el('what').checked };
   }
+  // Only the progress ring has a graph for each category
+  function showSkip() { el('skip').parentNode.hidden = data.donuts && el('graph').value !== '0'; }
   var saved;
   function showSave() {
     var changed = JSON.stringify(settingsNow()) !== saved;
@@ -276,7 +278,9 @@ function pageScript(data) {
   el('day').value = data.pay.day;
   el('date').value = data.pay.date;
   el('pay').onchange = el('day').onchange = el('date').onchange = el('date').oninput = update;
-  ['graph', 'split', 'where', 'what'].forEach(function (id) { el(id).onchange = showSave; });
+  ['skip', 'split', 'where', 'what'].forEach(function (id) { el(id).onchange = showSave; });
+  el('graph').onchange = function () { showSkip(); showSave(); };
+  showSkip();
   data.cats.forEach(addRow);
   update();
   saved = JSON.stringify(settingsNow());
@@ -342,6 +346,7 @@ function make() {
   var data = {
     pay: settings.loadPay(),
     graph: settings.loadTotalGraph(),
+    donuts: watchHasColour(),
     defaults: settings.DEFAULT_CATS,
     cats: settings.loadCats().map(function (name) {
       var target = targets[name];
@@ -448,8 +453,9 @@ function make() {
     '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
     '<p id="nextPay" class="soft"></p>' +
     '<p class="soft">The graphs on the watch start again each pay day.</p>' +
+    '<h2>Graphs on the watch</h2>' +
     // The donuts need colour, which leaves nothing to choose without it
-    '<div' + (watchHasColour() ? '' : ' hidden') + '><h2>Graph of the total</h2>' +
+    '<div' + (data.donuts ? '' : ' hidden') + '>' +
     '<select id="graph" aria-label="Graph of the total"><option value="0">Progress ring</option>' +
     '<option value="1">Donut of my budget</option><option value="2">Donut of my spending</option></select>' +
     '<details><summary>What these show</summary>' +
@@ -459,6 +465,7 @@ function make() {
     '<p><b>Donut of my spending:</b> the whole ring is what you have spent, shared between your categories. ' +
     'The middle names them, with the most spent first. Up and Down scroll the names.</p>' +
     '<p>With the progress ring, Up and Down go to a ring for each category. The donuts don\'t have these.</p></details></div>' +
+    checkbox('skip', settings.SKIP_KEY, 'Leave out categories with no target') +
     '</section>' +
 
     '<section id="partExport" hidden>' +

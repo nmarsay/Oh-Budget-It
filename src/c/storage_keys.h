@@ -12,4 +12,5 @@
 // 8 was the categories' colours, up to 2.4.0
 #define KEY_TOTAL_GRAPH 9     // how to draw the graph of the total
 #define KEY_FIRST_SPEND 10    // the queue, up to 39
+#define KEY_SKIP_NO_TARGET 40 // whether to leave out the graphs of categories with no target
 #define KEY_FIRST_CAT 100     // the categories' names, up to 119
