@@ -359,6 +359,12 @@ function checkbox(id, key, text) {
     text + '</label>';
 }
 
+// Whether the watch has a colour screen, or true if the phone can't tell
+function watchHasColour() {
+  var watch = typeof Pebble !== 'undefined' && Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
+  return !watch || ['aplite', 'diorite', 'flint'].indexOf(watch.platform) < 0;
+}
+
 // Makes the page's address
 function make() {
   var list = spends.load(), targets = settings.loadTargets(), colours = settings.loadColours();
@@ -482,7 +488,8 @@ function make() {
     '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
     '<p id="nextPay" class="soft"></p>' +
     '<p class="soft">The graphs on the watch start again each pay day.</p>' +
-    '<h2>Graph of the total</h2>' +
+    // The donuts need colour, which leaves nothing to choose without it
+    '<div' + (watchHasColour() ? '' : ' hidden') + '><h2>Graph of the total</h2>' +
     '<select id="graph" aria-label="Graph of the total"><option value="0">Progress ring</option>' +
     '<option value="1">Donut of my budget</option><option value="2">Donut of my spending</option></select>' +
     '<details><summary>What these show</summary>' +
@@ -490,7 +497,7 @@ function make() {
     '<p><b>Donut of my budget:</b> the whole ring is all your targets. Each category you have spent in is a slice, ' +
     'and light grey is what is left.</p>' +
     '<p><b>Donut of my spending:</b> the whole ring is what you have spent, shared between your categories.</p>' +
-    '<p>Each category still has its own progress ring.</p></details>' +
+    '<p>Each category still has its own progress ring.</p></details></div>' +
     '</section>' +
 
     '<section id="partExport" hidden>' +

@@ -36,7 +36,10 @@ static Tween s_turn;          // how far the wheel still has to turn to get to t
 
 static bool has_target(int line) { return s_known && s_budget.lines[line].target > 0; }
 
-static bool is_donut(int line) { return line == 0 && s_known && s_total != TOTAL_PROGRESS; }
+// Only colours tell the slices apart, so black and white watches never draw a donut
+static bool is_donut(int line) {
+  return PBL_IF_COLOR_ELSE(line == 0 && s_known && s_total != TOTAL_PROGRESS, false);
+}
 
 // The donut has a slice for each category, then one for spends in categories that were removed.
 // Undoing an old spend can leave less than nothing, which has no slice.
@@ -103,21 +106,14 @@ static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
 
 // Shows the slices up to an angle, so that they can fill the ring one after another
 static void draw_donut(GContext *ctx, GRect bounds, int shown) {
-  int whole = donut_whole(), starts[MAX_CATS + 2], count = 0, before = 0;
+  int whole = donut_whole(), before = 0;
   ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
   for (int i = 0; i <= cats_count(); i++) {
     int from = donut_angle(before, whole);
     before += slice_spent(i);
     int to = donut_angle(before, whole);
     if (to > shown) to = shown;
-    GColor color = i < cats_count() ? cats_color(i) : GColorDarkGray;
-    ring_fill(ctx, bounds, PBL_IF_COLOR_ELSE(color, GColorBlack), from, to);
-    // A line would hide a very thin slice
-    if (to - from > TRIG_MAX_ANGLE / 90) starts[count++] = from;
-  }
-  if (count < 2) return;
-  for (int i = 0; i < count; i++) {
-    ring_mark(ctx, bounds, starts[i], RING_FULL, bounds.size.w >= 200 ? 3 : 2, GColorWhite);
+    ring_fill(ctx, bounds, i < cats_count() ? cats_color(i) : GColorDarkGray, from, to);
   }
 }
 
