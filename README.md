@@ -56,10 +56,12 @@ The total compares all your spending with all your targets added together, so it
 
 The total can be a donut instead, with a slice in each category's colour and no marks. Choose it in the app's settings, under Display:
 
-- **Donut of my budget:** the whole ring is the target, and light grey is what is left. When you go over the target, the slices fill the ring.
-- **Donut of my spending:** the whole ring is what you have spent.
+- **Donut of my budget:** the whole ring is the target, and light grey is what is left. When you go over the target, the slices fill the ring. It starts with all the slices and your total. Up and Down go round the slices one at a time, to show each one's name, what you have spent, and how much of its target that is.
+- **Donut of my spending:** the whole ring is what you have spent. The middle names the categories, with the most spent first. Up and Down scroll the names.
 
-Spends in categories you have removed are a dark grey slice. Black and white watches don't have the donuts, because only the colours tell the slices apart.
+With a donut, Up and Down don't go to the graphs for each category. Choose the progress ring to have those.
+
+Spends in categories you have removed are a dark grey slice, called Other. Black and white watches don't have the donuts, because only the colours tell the slices apart.
 
 The phone works out the amounts, in `src/pkjs/budget.js`, and the watch keeps the latest ones. Without the phone it adds new spends itself, and can move on to the next pay period once. On black and white watches, the ring is black up to what you have spent.
 

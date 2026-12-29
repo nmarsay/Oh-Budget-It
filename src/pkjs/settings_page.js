@@ -455,9 +455,10 @@ function make() {
     '<details><summary>What these show</summary>' +
     '<p><b>Progress ring:</b> what you have spent, against an even share of your targets for the days so far.</p>' +
     '<p><b>Donut of my budget:</b> the whole ring is all your targets. Each category you have spent in is a slice, ' +
-    'and light grey is what is left.</p>' +
-    '<p><b>Donut of my spending:</b> the whole ring is what you have spent, shared between your categories.</p>' +
-    '<p>Each category still has its own progress ring.</p></details></div>' +
+    'and light grey is what is left. Up and Down go round the slices, to show what you spent and how much of the target that is.</p>' +
+    '<p><b>Donut of my spending:</b> the whole ring is what you have spent, shared between your categories. ' +
+    'The middle names them, with the most spent first. Up and Down scroll the names.</p>' +
+    '<p>With the progress ring, Up and Down go to a ring for each category. The donuts don\'t have these.</p></details></div>' +
     '</section>' +
 
     '<section id="partExport" hidden>' +

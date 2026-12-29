@@ -22,6 +22,9 @@
 #define STEP (TRIG_MAX_ANGLE * 40 / 360)
 #define BEHIND GColorBlack
 
+#define THINNEST (TRIG_MAX_ANGLE / 120)  // the slice picked on a donut
+#define KEY_ROWS 3                       // how many names show at once on the spending donut
+
 // The one on the screen, and the one coming or going
 typedef struct { Layer *layer; int line; bool moving; } Graph;
 
@@ -31,7 +34,8 @@ static AppTimer *s_timer;
 static Budget s_budget;
 static bool s_known;          // whether there is a budget to show
 static TotalGraph s_total;    // how to draw the total
-static int s_line;            // 0 for the total, then the categories
+static int s_line;            // 0 for the total, then the categories. Always 0 with a donut.
+static int s_place;           // where Up and Down have got to on a donut; see press()
 static Tween s_spent;         // how far round the ring the spending reaches, for that line
 static Tween s_turn;          // how far the wheel still has to turn to get to that line
 
@@ -54,6 +58,16 @@ static int slices_spent(void) {
   int spent = 0;
   for (int i = 0; i <= cats_count(); i++) spent += slice_spent(i);
   return spent;
+}
+// Finds the slices that show, in the order they go round. Returns how many there are.
+static int find_slices(int slices[MAX_CATS + 1]) {
+  int count = 0;
+  for (int i = 0; i <= cats_count(); i++) if (slice_spent(i)) slices[count++] = i;
+  return count;
+}
+static const char *slice_name(int slice) { return slice < cats_count() ? cats_name(slice) : "Other"; }
+static GColor slice_color(int slice) {
+  return slice < cats_count() ? cats_color(slice) : GColorDarkGray;
 }
 // What the whole donut stands for. When it is over the target, that is what has been spent.
 static int donut_whole(void) {
@@ -108,16 +122,29 @@ static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   ring_mark(ctx, bounds, today, RING_FULL, PBL_IF_COLOR_ELSE(5, 3), GColorBlack);
 }
 
+// The slice that the budget donut is showing on its own, or -1 for all of them
+static int picked_slice(void) {
+  int slices[MAX_CATS + 1];
+  if (s_total != TOTAL_BUDGET_DONUT || s_place < 1 || s_place > find_slices(slices)) return -1;
+  return slices[s_place - 1];
+}
+
 // Shows the slices up to an angle, so that they can fill the ring one after another
 static void draw_donut(GContext *ctx, GRect bounds, int shown) {
-  int whole = donut_whole(), before = 0;
+  int whole = donut_whole(), before = 0, picked = picked_slice();
   ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
   for (int i = 0; i <= cats_count(); i++) {
     int from = donut_angle(before, whole);
     before += slice_spent(i);
     int to = donut_angle(before, whole);
     if (to > shown) to = shown;
-    ring_fill(ctx, bounds, i < cats_count() ? cats_color(i) : GColorDarkGray, from, to);
+    if (picked < 0) ring_fill(ctx, bounds, slice_color(i), from, to);
+    if (picked != i) continue;
+    // Wide enough to see, however little was spent
+    if (to < from + THINNEST) to = from + THINNEST;
+    if (to > TRIG_MAX_ANGLE) to = TRIG_MAX_ANGLE;
+    if (from > to - THINNEST) from = to - THINNEST;
+    ring_fill(ctx, bounds, slice_color(i), from, to);
   }
 }
 
@@ -129,13 +156,47 @@ static GColor text_color(int line) {
   return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorBlack, GColorBlack);
 }
 
+// The names on the spending donut, with the most spent first
+static void draw_key(GContext *ctx, GRect bounds, const int slices[], int count) {
+  int order[MAX_CATS + 1];
+  for (int i = 0; i < count; i++) {
+    int at = i;
+    for (; at > 0 && slice_spent(order[at - 1]) < slice_spent(slices[i]); at--) order[at] = order[at - 1];
+    order[at] = slices[i];
+  }
+  KeyRow rows[KEY_ROWS];
+  int shown = 0;
+  for (int i = s_place; i < count && shown < KEY_ROWS; i++) {
+    rows[shown++] = (KeyRow){slice_name(order[i]), slice_color(order[i])};
+  }
+  char heading[32];
+  int spent = s_budget.lines[0].spent;
+  snprintf(heading, sizeof(heading), "£%d.%02d spent", spent / 100, abs(spent % 100));
+  text_draw_key(ctx, grect_center_point(&bounds), ring_inner_radius(bounds), heading, rows, shown,
+                s_place > 0, s_place + shown < count);
+}
+
 static void draw_text(GContext *ctx, GRect bounds, int number) {
   char first[32], second[32];
   const char *lines[4] = {number ? cats_name(number - 1) : "Total", first, second};
   int count = 3;
   const BudgetLine *line = &s_budget.lines[number];
   int target = line->target, spent = line->spent;
-  if (!s_known) {
+  int slices[MAX_CATS + 1], slice_count = is_donut(number) ? find_slices(slices) : 0;
+  int picked = slice_count ? picked_slice() : -1;
+  if (slice_count && s_total == TOTAL_SPENDING_DONUT) {
+    draw_key(ctx, bounds, slices, slice_count);
+    return;
+  }
+  if (picked >= 0) {
+    lines[0] = slice_name(picked);
+    spent = slice_spent(picked);
+    snprintf(first, sizeof(first), "£%d.%02d spent", spent / 100, spent % 100);
+    if (picked == cats_count()) count = 2;  // these categories are gone, and their targets with them
+    else if (!has_target(picked + 1)) strcpy(second, "No target");
+    else snprintf(second, sizeof(second), "%d%% of target",
+                  (int)((int64_t)100 * spent / s_budget.lines[picked + 1].target));
+  } else if (!s_known) {
     strcpy(first, "No totals yet");
     strcpy(second, "Open by phone");
   } else if (is_donut(number) && s_total == TOTAL_SPENDING_DONUT) {
@@ -213,9 +274,28 @@ static void move(int by) {
   tween_to(&s_turn, 0, TURN_MS);
   animate();
 }
-// Up goes to the next category, as it does in the list of them
-static void up(ClickRecognizerRef r, void *c) { move(1); }
-static void down(ClickRecognizerRef r, void *c) { move(-1); }
+// Keeps the place on a donut within the slices it has now
+static void check_place(void) {
+  int slices[MAX_CATS + 1], count = find_slices(slices);
+  int last = s_total == TOTAL_BUDGET_DONUT ? count : count - KEY_ROWS;
+  if (s_place > last) s_place = last;
+  if (s_place < 0) s_place = 0;
+}
+// Up goes to the next category, as it does in the list of them. The budget donut goes round all its
+// slices, then its total. The spending donut scrolls its names, so there Up goes up.
+static void press(int by) {
+  if (!is_donut(0)) {
+    move(by);
+    return;
+  }
+  int slices[MAX_CATS + 1], places = 1 + find_slices(slices);
+  if (s_total == TOTAL_BUDGET_DONUT) s_place = (s_place + by + places) % places;
+  else s_place -= by;
+  check_place();
+  place();
+}
+static void up(ClickRecognizerRef r, void *c) { press(1); }
+static void down(ClickRecognizerRef r, void *c) { press(-1); }
 static void open_menu(ClickRecognizerRef r, void *c) { menus_open_options(); }
 static void clicks(void *ctx) {
   window_single_repeating_click_subscribe(BUTTON_ID_UP, 300, up);
@@ -226,8 +306,10 @@ static void clicks(void *ctx) {
 void graph_screen_refresh(void) {
   if (!s_graphs[0].layer) return;
   s_known = budget_load(&s_budget);
+  if (s_total != total_graph()) s_place = 0;
   s_total = total_graph();
-  if (s_line > cats_count()) {
+  check_place();
+  if (s_line > cats_count() || is_donut(0)) {
     s_line = 0;
     tween_jump(&s_turn, 0);
   }
@@ -244,6 +326,7 @@ static void load(Window *w) {
     layer_add_child(root, s_graphs[i].layer);
   }
   s_line = 0;
+  s_place = 0;
   tween_jump(&s_spent, 0);
   tween_jump(&s_turn, 0);
   graph_screen_refresh();
