@@ -35,7 +35,7 @@ TextLayer *text_three_lines(Layer *root, const char *text, Font *font);
 
 // Draws three lines in the middle of a circle, such as a name and two amounts. The amounts
 // are the same size as each other. A name that is still too long ends in dots.
-void text_draw_lines(GContext *ctx, GPoint middle, int radius, const char *name,
+void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color, const char *name,
                      const char *second, const char *third);
 
 // A line of small text, some way below the middle

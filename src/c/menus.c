@@ -1,4 +1,5 @@
 #include "menus.h"
+#include "amount_view.h"
 #include "ask_screen.h"
 #include "list.h"
 #include "new_spend.h"
@@ -8,17 +9,21 @@
 
 static Window *s_cat_win, *s_split_win, *s_option_win;
 
+static int s_cat;  // the one picked for the new spend
+
 static void set_split(int ways) {
   g_new_spend.spend.split = ways;
   ask_screen_start();
 }
 
 static void cat_pick(int item) {
+  s_cat = item;
   strncpy(g_new_spend.spend.cat, cats_name(item), NAME_SIZE - 1);
   if (setting_is_on(KEY_SPLITTING)) window_stack_push(s_split_win, true);
   else set_split(1);
 }
-static List s_cat_list = {.count = cats_count, .name = cats_name, .pick = cat_pick};
+static List s_cat_list = {.count = cats_count, .name = cats_name, .pick = cat_pick,
+                          .color = cats_color, .text_color = cats_text_color};
 
 // How many ways a spend is split, counting from one. The same list is in src/pkjs/spends.js.
 static const char *SPLITS[] = {"Personal", "Joint", "Three ways", "Four ways", "Five ways",
@@ -26,7 +31,11 @@ static const char *SPLITS[] = {"Personal", "Joint", "Three ways", "Four ways", "
 static int split_count(void) { return ARRAY_LENGTH(SPLITS); }
 static const char *split_name(int item) { return SPLITS[item]; }
 static void split_pick(int item) { set_split(item + 1); }
-static List s_split_list = {.count = split_count, .name = split_name, .pick = split_pick};
+// Every item has the category's colour
+static GColor split_color(int item) { return cats_color(s_cat); }
+static GColor split_text_color(int item) { return cats_text_color(s_cat); }
+static List s_split_list = {.count = split_count, .name = split_name, .pick = split_pick,
+                            .color = split_color, .text_color = split_text_color};
 
 // The menu that opens from £0.00. To add an option, add its name and what it does.
 static const struct { const char *name; void (*start)(void); } OPTIONS[] = {
@@ -35,7 +44,11 @@ static const struct { const char *name; void (*start)(void); } OPTIONS[] = {
 static int option_count(void) { return ARRAY_LENGTH(OPTIONS); }
 static const char *option_name(int item) { return OPTIONS[item].name; }
 static void option_pick(int item) { OPTIONS[item].start(); }
-static List s_option_list = {.count = option_count, .name = option_name, .pick = option_pick};
+// The same colour as the ring around the amount
+static GColor option_color(int item) { return amount_view_ring_color(); }
+static GColor option_text_color(int item) { return amount_view_text_color(); }
+static List s_option_list = {.count = option_count, .name = option_name, .pick = option_pick,
+                             .color = option_color, .text_color = option_text_color};
 
 void menus_create(void) {
   s_cat_win = list_create(&s_cat_list);

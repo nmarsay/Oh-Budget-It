@@ -8,6 +8,9 @@ typedef struct {
   int (*count)(void);
   const char *(*name)(int item);
   void (*pick)(int item);
+  // The highlight bar's colour and its text's, for each item
+  GColor (*color)(int item);
+  GColor (*text_color)(int item);
   MenuLayer *menu;  // only while the list is open
   Font font;
 } List;

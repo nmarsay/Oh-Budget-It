@@ -122,13 +122,13 @@ static void draw_line(GContext *ctx, GPoint middle, int radius, int down, const 
                            font.height * 3 / 2),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 }
-void text_draw_lines(GContext *ctx, GPoint middle, int radius, const char *name,
+void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color, const char *name,
                      const char *second, const char *third) {
   Font font = fit_bold(g_sizes->title, second, (Space){.radius = radius});
   font = fit_bold(font, third, (Space){.radius = radius, .from_middle = font.height * 6 / 5});
   int gap = font.height * 6 / 5;
   Font name_font = fit_bold(font, name, (Space){.radius = radius, .from_middle = gap});
-  graphics_context_set_text_color(ctx, GColorBlack);
+  graphics_context_set_text_color(ctx, color);
   draw_line(ctx, middle, radius, -gap, name, name_font);
   draw_line(ctx, middle, radius, 0, second, font);
   draw_line(ctx, middle, radius, gap, third, font);

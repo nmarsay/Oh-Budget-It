@@ -167,7 +167,7 @@ GColor amount_view_text_color(void) {
 static void draw_ring(GContext *ctx, GRect bounds) {
   ring_fill(ctx, bounds, amount_view_ring_color(), 0, TRIG_MAX_ANGLE);
   ring_fill(ctx, bounds, RING_BLANK, s_ring.now, TRIG_MAX_ANGLE);
-  ring_fill_middle(ctx, bounds);
+  ring_fill_middle(ctx, bounds, GColorWhite);
 }
 
 static void draw(Layer *layer, GContext *ctx) {

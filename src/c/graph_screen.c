@@ -49,7 +49,6 @@ static void draw_ring(GContext *ctx, GRect bounds, int spent) {
   if (spent < today) ring_fill(ctx, bounds, UNDER_COLOR, 0, today);
   else ring_fill(ctx, bounds, OVER_COLOR, 0, spent);
   ring_fill(ctx, bounds, SPENT_COLOR, 0, spent < today ? spent : today);
-  ring_fill_middle(ctx, bounds);
 
   for (int day = 0; day < days; day++) {
     int angle = TRIG_MAX_ANGLE * day / days;
@@ -61,6 +60,14 @@ static void draw_ring(GContext *ctx, GRect bounds, int spent) {
   ring_mark(ctx, bounds, today, RING_FULL, 7, GColorWhite);  // so it shows on black
 #endif
   ring_mark(ctx, bounds, today, RING_FULL, PBL_IF_COLOR_ELSE(5, 3), GColorBlack);
+}
+
+// The middle is the category's colour, or white for the total and on black and white watches
+static GColor middle_color(int line) {
+  return PBL_IF_COLOR_ELSE(line ? cats_color(line - 1) : GColorWhite, GColorWhite);
+}
+static GColor text_color(int line) {
+  return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorBlack, GColorBlack);
 }
 
 static void draw_text(GContext *ctx, GRect bounds, int number) {
@@ -81,7 +88,7 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
     snprintf(second, sizeof(second), "%s£%d.%02d", over ? "" : "of ", target / 100, target % 100);
   }
   text_draw_lines(ctx, grect_center_point(&bounds), ring_inner_radius(bounds),
-                  number ? cats_name(number - 1) : "Total", first, second);
+                  text_color(number), number ? cats_name(number - 1) : "Total", first, second);
 }
 
 static void draw(Layer *layer, GContext *ctx) {
@@ -89,10 +96,8 @@ static void draw(Layer *layer, GContext *ctx) {
   const Graph *graph = &s_graphs[layer == s_graphs[1].layer];
   int line = graph->line;
   if (has_target(line)) draw_ring(ctx, bounds, line == s_line ? s_spent.now : spent_angle(line));
-  else {
-    ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
-    ring_fill_middle(ctx, bounds);
-  }
+  else ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
+  ring_fill_middle(ctx, bounds, middle_color(line));
   if (PBL_IF_ROUND_ELSE(graph->moving, false)) ring_cut_corners(ctx, bounds, BEHIND);
   draw_text(ctx, bounds, line);
 }

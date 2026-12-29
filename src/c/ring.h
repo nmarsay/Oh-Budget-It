@@ -2,13 +2,13 @@
 #include <pebble.h>
 
 // The ring around the edge of the screen. Angles go clockwise from the top, up to
-// TRIG_MAX_ANGLE. Draw the colours first, then the middle, then any marks.
+// TRIG_MAX_ANGLE. Draw the colours first, then any marks, then the middle.
 
 #define RING_BLANK PBL_IF_COLOR_ELSE(GColorLightGray, GColorWhite)
 
 int ring_inner_radius(GRect bounds);
 void ring_fill(GContext *ctx, GRect bounds, GColor color, int from, int to);
-void ring_fill_middle(GContext *ctx, GRect bounds);
+void ring_fill_middle(GContext *ctx, GRect bounds, GColor color);
 // Covers everything outside a circle as wide as the screen, for when the ring moves on a round one
 void ring_cut_corners(GContext *ctx, GRect bounds, GColor color);
 

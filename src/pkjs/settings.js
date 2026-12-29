@@ -17,17 +17,17 @@ var DEFAULT_CATS = ['Groceries', 'Eating out', 'Transport', 'Entertainment', 'Sh
   'Charity', 'Bills', 'General'];
 
 // Colours for the categories, in the order the settings page shows them. The watch can show all
-// of these exactly.
-var COLOURS = [['FF0000', 'Red'], ['FF5555', 'Coral'], ['FF5500', 'Orange'], ['FFAA00', 'Amber'],
-  ['FFFF00', 'Yellow'], ['AAFF00', 'Lime'], ['00AA00', 'Green'], ['005500', 'Dark green'],
-  ['00FFAA', 'Mint'], ['00AAAA', 'Teal'], ['00FFFF', 'Cyan'], ['00AAFF', 'Sky blue'],
-  ['0055FF', 'Blue'], ['0000AA', 'Navy'], ['AA00FF', 'Violet'], ['AA00AA', 'Purple'],
-  ['FF00AA', 'Pink'], ['FFAAFF', 'Light pink'], ['AA5500', 'Brown'], ['555555', 'Grey']];
+// of these exactly. There are no reds or greens, because the graphs use those, and no black or
+// white. There are as many as the most categories, so that each can have its own.
+var COLOURS = [['FF5500', 'Orange'], ['FFAA55', 'Peach'], ['FFAA00', 'Amber'], ['FFFF00', 'Yellow'],
+  ['FFFFAA', 'Cream'], ['AAAA00', 'Olive'], ['00AAAA', 'Teal'], ['00FFFF', 'Cyan'],
+  ['00AAFF', 'Sky blue'], ['0055FF', 'Blue'], ['0000AA', 'Navy'], ['AAAAFF', 'Lilac'],
+  ['AA00FF', 'Violet'], ['AA00AA', 'Purple'], ['FF00FF', 'Magenta'], ['FF00AA', 'Pink'],
+  ['FFAAFF', 'Light pink'], ['AA0055', 'Berry'], ['AA5500', 'Brown'], ['555555', 'Grey']];
 // The order they are given out in, so that the first few look different from each other
-var FIRST_COLOURS = ['00AA00', 'FF5500', '0055FF', 'FF00AA', 'FFAA00', '00FFFF', 'FF0000', 'AA00FF',
-  'AA5500', '00AAAA', 'AAFF00', '0000AA', '555555', '005500', 'FFFF00', 'AA00AA', 'FF5555',
-  '00AAFF', '00FFAA', 'FFAAFF'];
-
+var FIRST_COLOURS = ['0055FF', 'FF5500', '00AAAA', 'FF00AA', 'FFAA00', '00FFFF', 'AA00FF', 'AA5500',
+  'FFFF00', '0000AA', 'FFAAFF', 'AAAA00', '00AAFF', 'AA00AA', '555555', 'FFAA55', 'AAAAFF',
+  'AA0055', 'FFFFAA', 'FF00FF'];
 function loadCats() {
   try {
     var list = JSON.parse(localStorage.getItem(CATS_KEY));
@@ -126,10 +126,20 @@ function isOn(key) { return localStorage.getItem(key) === '1'; }
 function turn(key, on) { localStorage.setItem(key, on ? '1' : '0'); }
 function clearedAt() { return Number(localStorage.getItem(CLEARED_KEY)) || 0; }
 
+// The colours as the watch stores them: a byte each, with two bits for each of red, green and blue
+function coloursForWatch() {
+  var colours = loadColours();
+  return loadCats().map(function (name) {
+    var n = parseInt(colours[name], 16);
+    return 192 + (n >> 16) / 85 * 16 + (n >> 8 & 255) / 85 * 4 + (n & 255) / 85;
+  });
+}
+
 // The settings, as a message for the watch
 function forWatch() {
   return {
     Categories: loadCats().join(','),
+    Colors: coloursForWatch(),
     Splitting: isOn(SPLIT_KEY) ? 1 : 0,
     AskWhere: isOn(WHERE_KEY) ? 1 : 0,
     AskWhat: isOn(WHAT_KEY) ? 1 : 0,
