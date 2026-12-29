@@ -61,9 +61,28 @@ static int edge_radius(GRect bounds, int angle) {
   return side < top ? side : top;
 #endif
 }
+static int half_radius(GRect bounds, int angle) {
+  return (ring_inner_radius(bounds) + edge_radius(bounds, angle)) / 2;
+}
+
+// A shape with short straight sides, because half way is not a circle on a rectangular screen
+void ring_fill_inner_half(GContext *ctx, GRect bounds, GColor color, int from, int to) {
+  enum { SIDES = 120 };
+  static GPoint points[SIDES + 2];
+  if (from >= to) return;
+  if (to > TRIG_MAX_ANGLE) to = TRIG_MAX_ANGLE;
+  int count = 0;
+  points[count++] = grect_center_point(&bounds);
+  for (int angle = from; angle < to; angle += TRIG_MAX_ANGLE / SIDES + 1) {
+    points[count++] = point_at(bounds, half_radius(bounds, angle), angle);
+  }
+  points[count++] = point_at(bounds, half_radius(bounds, to), to);
+  graphics_context_set_fill_color(ctx, color);
+  gpath_draw_filled(ctx, &(GPath){.num_points = count, .points = points});
+}
+
 void ring_mark(GContext *ctx, GRect bounds, int angle, RingDepth depth, int width, GColor color) {
-  int from = ring_inner_radius(bounds);
-  if (depth == RING_HALF) from = (from + edge_radius(bounds, angle)) / 2;
+  int from = depth == RING_HALF ? half_radius(bounds, angle) : ring_inner_radius(bounds);
   graphics_context_set_stroke_color(ctx, color);
   graphics_context_set_stroke_width(ctx, width);
   graphics_draw_line(ctx, point_at(bounds, from, angle),

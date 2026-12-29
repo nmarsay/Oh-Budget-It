@@ -7,7 +7,8 @@
 #include "tween.h"
 
 // The full ring is the target. The category's colour is what has been spent, up to today's
-// amount: an even share of the target for the days so far. The gap between the two is green or red.
+// amount: an even share of the target for the days so far. The gap between the two is green or red,
+// as deep as the marks for the days, with white inside it to keep it apart from the other colours.
 // Over the target, the red carries on past the start and covers the colour, up to today's amount.
 #define UNDER_COLOR PBL_IF_COLOR_ELSE(GColorGreen, GColorWhite)
 #define OVER_COLOR PBL_IF_COLOR_ELSE(GColorRed, GColorBlack)
@@ -80,18 +81,23 @@ static GColor spent_mark_color(int line) {
   return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorWhite, GColorWhite);
 }
 
+static void fill_gap(GContext *ctx, GRect bounds, GColor color, int to) {
+  ring_fill(ctx, bounds, color, 0, to);
+  ring_fill_inner_half(ctx, bounds, GColorWhite, 0, to);
+}
+
 static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   int days = budget_days(&s_budget);
   int today = TRIG_MAX_ANGLE * budget_day(&s_budget) / days;
   ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
-  if (spent < today) ring_fill(ctx, bounds, UNDER_COLOR, 0, today);
-  else ring_fill(ctx, bounds, OVER_COLOR, 0, spent);
+  if (spent < today) fill_gap(ctx, bounds, UNDER_COLOR, today);
+  else fill_gap(ctx, bounds, OVER_COLOR, spent);
   int spent_end = PBL_IF_COLOR_ELSE(spent < today ? spent : today, spent);
   ring_fill(ctx, bounds, spent_color(line), 0, spent_end);
   // Black and white watches have no other colour to show this in
   int past_start = PBL_IF_COLOR_ELSE(spent - TRIG_MAX_ANGLE, 0);
   if (past_start > today) past_start = today;
-  ring_fill(ctx, bounds, OVER_COLOR, 0, past_start);
+  fill_gap(ctx, bounds, OVER_COLOR, past_start);
 
   for (int day = 0; day < days; day++) {
     int angle = TRIG_MAX_ANGLE * day / days;

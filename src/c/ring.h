@@ -8,6 +8,8 @@
 
 int ring_inner_radius(GRect bounds);
 void ring_fill(GContext *ctx, GRect bounds, GColor color, int from, int to);
+// The same from the middle to half way across the ring, where the half marks start
+void ring_fill_inner_half(GContext *ctx, GRect bounds, GColor color, int from, int to);
 void ring_fill_middle(GContext *ctx, GRect bounds, GColor color);
 // Covers everything outside a circle as wide as the screen, for when the ring moves on a round one
 void ring_cut_corners(GContext *ctx, GRect bounds, GColor color);
