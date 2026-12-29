@@ -49,6 +49,7 @@ Press Select twice on 0.00 to see how you are doing in this pay period. It start
 - **The category's colour** is what you have spent. It is dark grey for the total.
 - The **black line** is today's amount: an even share of the target for the days so far, counting today.
 - The gap between them is **green** if you have spent less than today's amount, and **red** if you have spent more.
+- When you go over the target, the red carries on past the top and covers the start of the category's colour. A quarter of the way round again means you are a quarter over. It stops at the black line, so the whole ring is red when you are a long way over. Black and white watches don't show this.
 - The short marks are the days of the pay period.
 
 The total compares all your spending with all your targets added together, so it works best when every category has a target. A category without one has a blank ring and shows what you have spent. Only your share of split spends counts.

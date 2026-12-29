@@ -8,6 +8,7 @@
 
 // The full ring is the target. The category's colour is what has been spent, up to today's
 // amount: an even share of the target for the days so far. The gap between the two is green or red.
+// Over the target, the red carries on past the start and covers the colour, up to today's amount.
 #define UNDER_COLOR PBL_IF_COLOR_ELSE(GColorGreen, GColorWhite)
 #define OVER_COLOR PBL_IF_COLOR_ELSE(GColorRed, GColorBlack)
 
@@ -34,11 +35,12 @@ static Tween s_turn;          // how far the wheel still has to turn to get to t
 
 static bool has_target(int line) { return s_known && s_budget.lines[line].target > 0; }
 
+// More than a full turn when it is over the target, up to two
 static int spent_angle(int line) {
   if (!has_target(line)) return 0;
   int target = s_budget.lines[line].target, spent = s_budget.lines[line].spent;
   if (spent < 0) return 0;
-  return spent < target ? (int64_t)TRIG_MAX_ANGLE * spent / target : TRIG_MAX_ANGLE;
+  return spent < 2 * target ? (int64_t)TRIG_MAX_ANGLE * spent / target : 2 * TRIG_MAX_ANGLE;
 }
 
 // The spent part of the ring, and the marks on it. The total has no colour of its own.
@@ -57,11 +59,15 @@ static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   else ring_fill(ctx, bounds, OVER_COLOR, 0, spent);
   int spent_end = PBL_IF_COLOR_ELSE(spent < today ? spent : today, spent);
   ring_fill(ctx, bounds, spent_color(line), 0, spent_end);
+  // Black and white watches have no other colour to show this in
+  int past_start = PBL_IF_COLOR_ELSE(spent - TRIG_MAX_ANGLE, 0);
+  if (past_start > today) past_start = today;
+  ring_fill(ctx, bounds, OVER_COLOR, 0, past_start);
 
   for (int day = 0; day < days; day++) {
     int angle = TRIG_MAX_ANGLE * day / days;
     ring_mark(ctx, bounds, angle, RING_HALF, bounds.size.w >= 200 ? 2 : 1,
-              angle < spent_end ? spent_mark_color(line) : GColorBlack);
+              angle >= past_start && angle < spent_end ? spent_mark_color(line) : GColorBlack);
   }
 #ifndef PBL_COLOR
   ring_mark(ctx, bounds, today, RING_FULL, 7, GColorWhite);  // so it shows on black

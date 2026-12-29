@@ -6,6 +6,7 @@
 - In each category's graph, the middle and the spent part of the ring are the category's colour, in place of white and yellow. The total has a white middle and a dark grey ring.
 - When you go over a target, its graph says so in a sentence, such as "Eating out is £24.00 over the budget of £100.00".
 - Categories can't be red or green any more, because the graphs use those. One that was gets a new colour, which you can change in the settings.
+- When you go over a target, the red part of the ring carries on past the top to show how far over you are.
 - Category names can be up to 10 characters, so they no longer shrink on the watch. A longer one ends in dots until you shorten it, which the settings page asks for the next time you save. In the original list, Entertainment is now Leisure.
 
 ## 2.1.0
