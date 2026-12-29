@@ -93,11 +93,9 @@ static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   if (spent < today) fill_gap(ctx, bounds, UNDER_COLOR, today);
   else fill_gap(ctx, bounds, OVER_COLOR, spent);
   int spent_end = PBL_IF_COLOR_ELSE(spent < today ? spent : today, spent);
-  ring_fill(ctx, bounds, spent_color(line), 0, spent_end);
-  // Black and white watches have no other colour to show this in
-  int past_start = PBL_IF_COLOR_ELSE(spent - TRIG_MAX_ANGLE, 0);
-  if (past_start > today) past_start = today;
-  fill_gap(ctx, bounds, OVER_COLOR, past_start);
+  // How far the red carries on. Black and white watches have no other colour to show this in.
+  int past_start = PBL_IF_COLOR_ELSE(spent > TRIG_MAX_ANGLE ? spent - TRIG_MAX_ANGLE : 0, 0);
+  ring_fill(ctx, bounds, spent_color(line), past_start, spent_end);
 
   for (int day = 0; day < days; day++) {
     int angle = TRIG_MAX_ANGLE * day / days;

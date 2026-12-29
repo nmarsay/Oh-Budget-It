@@ -70,13 +70,16 @@ void ring_fill_inner_half(GContext *ctx, GRect bounds, GColor color, int from, i
   enum { SIDES = 120 };
   static GPoint points[SIDES + 2];
   if (from >= to) return;
-  if (to > TRIG_MAX_ANGLE) to = TRIG_MAX_ANGLE;
+  bool whole = from <= 0 && to >= TRIG_MAX_ANGLE;
+  if (whole) to = TRIG_MAX_ANGLE;
   int count = 0;
-  points[count++] = grect_center_point(&bounds);
+  if (!whole) points[count++] = grect_center_point(&bounds);
   for (int angle = from; angle < to; angle += TRIG_MAX_ANGLE / SIDES + 1) {
     points[count++] = point_at(bounds, half_radius(bounds, angle), angle);
   }
-  points[count++] = point_at(bounds, half_radius(bounds, to), to);
+  // About a pixel further, or a thin line of the colour under it shows at the end
+  to += TRIG_MAX_ANGLE / 800;
+  if (!whole) points[count++] = point_at(bounds, half_radius(bounds, to), to);
   graphics_context_set_fill_color(ctx, color);
   gpath_draw_filled(ctx, &(GPath){.num_points = count, .points = points});
 }
