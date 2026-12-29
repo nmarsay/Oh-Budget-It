@@ -122,7 +122,7 @@ static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   ring_mark(ctx, bounds, today, RING_FULL, PBL_IF_COLOR_ELSE(5, 3), GColorBlack);
 }
 
-// The slice that the budget donut is showing on its own, or -1 for all of them
+// The slice that the budget donut is showing at its full depth, or -1 for all of them
 static int picked_slice(void) {
   int slices[MAX_CATS + 1];
   if (s_total != TOTAL_BUDGET_DONUT || s_place < 1 || s_place > find_slices(slices)) return -1;
@@ -131,21 +131,28 @@ static int picked_slice(void) {
 
 // Shows the slices up to an angle, so that they can fill the ring one after another
 static void draw_donut(GContext *ctx, GRect bounds, int shown) {
-  int whole = donut_whole(), before = 0, picked = picked_slice();
+  int whole = donut_whole(), before = 0, picked = picked_slice(), picked_from = 0, picked_to = 0;
   ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
   for (int i = 0; i <= cats_count(); i++) {
     int from = donut_angle(before, whole);
     before += slice_spent(i);
     int to = donut_angle(before, whole);
     if (to > shown) to = shown;
-    if (picked < 0) ring_fill(ctx, bounds, slice_color(i), from, to);
-    if (picked != i) continue;
-    // Wide enough to see, however little was spent
-    if (to < from + THINNEST) to = from + THINNEST;
-    if (to > TRIG_MAX_ANGLE) to = TRIG_MAX_ANGLE;
-    if (from > to - THINNEST) from = to - THINNEST;
     ring_fill(ctx, bounds, slice_color(i), from, to);
+    if (i == picked) {
+      picked_from = from;
+      picked_to = to;
+    }
   }
+  if (picked < 0) return;
+  // The others are half as deep, with white inside them, like the green and red on a ring
+  int end = donut_angle(before, whole);
+  ring_fill_inner_half(ctx, bounds, GColorWhite, 0, end < shown ? end : shown);
+  // Wide enough to see, however little was spent
+  if (picked_to < picked_from + THINNEST) picked_to = picked_from + THINNEST;
+  if (picked_to > TRIG_MAX_ANGLE) picked_to = TRIG_MAX_ANGLE;
+  if (picked_from > picked_to - THINNEST) picked_from = picked_to - THINNEST;
+  ring_fill(ctx, bounds, slice_color(picked), picked_from, picked_to);
 }
 
 // The middle is the category's colour, or white for the total and on black and white watches
