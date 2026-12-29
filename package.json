@@ -5,7 +5,7 @@
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Budget Beta 1",
+    "displayName": "Budget Beta",
     "uuid": "d03bb377-7149-4e8c-ab44-8163421330ff",
     "sdkVersion": "3",
     "enableMultiJS": true,
