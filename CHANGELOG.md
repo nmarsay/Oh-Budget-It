@@ -4,7 +4,7 @@
 
 - Sort the categories in the settings by name, target, what you spent in the last month, or the number of spends in the last month, 3 months or year. The watch's list and graphs use the same order. Dragging still works.
 - Each category has a colour, chosen in the settings. The watch doesn't use them yet.
-- The settings page is tidier: this pay period comes first, Save stays at the bottom of the screen and lights up when there is something to save, and the explanations open with a tap.
+- The settings page has three tabs: Input for categories and what the watch asks, Display for what the watch shows, and Export for your spends. Save stays at the bottom of the screen and lights up when there is something to save, and the explanations open with a tap.
 - Hold a category anywhere to drag it, not just by its handle. The one you are holding is highlighted.
 - The settings page goes dark when the phone does.
 
