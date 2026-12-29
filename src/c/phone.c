@@ -44,9 +44,10 @@ static void receive_setting(DictionaryIterator *it, uint32_t message_key, int ke
 }
 static void received(DictionaryIterator *it, void *ctx) {
   Tuple *cats = dict_find(it, MESSAGE_KEY_Categories);
-  if (cats && cats->type == TUPLE_CSTRING && cats_set(cats->value->cstring)) {
-    menus_refresh_categories();
-  }
+  bool changed = cats && cats->type == TUPLE_CSTRING && cats_set(cats->value->cstring);
+  Tuple *colors = dict_find(it, MESSAGE_KEY_Colors);
+  if (colors && cats_set_colors(colors->value->data, colors->length)) changed = true;
+  if (changed) menus_refresh_categories();
   receive_setting(it, MESSAGE_KEY_Splitting, KEY_SPLITTING);
   receive_setting(it, MESSAGE_KEY_AskWhere, KEY_ASK_WHERE);
   receive_setting(it, MESSAGE_KEY_AskWhat, KEY_ASK_WHAT);

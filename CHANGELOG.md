@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The highlight bar in the category list is the colour of the category, and stays that colour when you choose how to split the spend.
+- The middle of each category's graph is the category's colour. The total's is white.
+- Categories can't be red or green any more, because the graphs use those. One that was gets a new colour, which you can change in the settings.
+
+## 2.1.0
+
 - Sort the categories in the settings by name, target, what you spent in the last month, or the number of spends in the last month, 3 months or year. The watch's list and graphs use the same order. Dragging still works.
 - Each category has a colour, chosen in the settings. The watch doesn't use them yet.
 - The settings page has three tabs: Input for categories and what the watch asks, Display for what the watch shows, and Export for your spends. Save stays at the bottom of the screen and lights up when there is something to save, and the explanations open with a tap.

@@ -8,8 +8,10 @@ static const char *DEFAULT_CATS[] = {"Groceries", "Eating out", "Transport", "En
 
 static char s_cats[MAX_CATS][NAME_SIZE];
 static int s_num_cats;
+static uint8_t s_colors[MAX_CATS];  // as GColor8. 0 until the phone sends them.
 
 void cats_load(void) {
+  persist_read_data(KEY_COLORS, s_colors, sizeof(s_colors));
   s_num_cats = persist_read_int(KEY_NUM_CATS);
   if (s_num_cats > MAX_CATS) s_num_cats = MAX_CATS;
   for (int i = 0; i < s_num_cats; i++) {
@@ -44,6 +46,24 @@ bool cats_set(const char *text) {
   s_num_cats = n;
   for (int i = 0; i < n; i++) persist_write_string(KEY_FIRST_CAT + i, s_cats[i]);
   persist_write_int(KEY_NUM_CATS, n);
+  return true;
+}
+
+GColor cats_color(int item) {
+  uint8_t color = s_colors[item] ? s_colors[item] : GColorVividCeruleanARGB8;
+  return (GColor){.argb = PBL_IF_COLOR_ELSE(color, GColorBlackARGB8)};
+}
+GColor cats_text_color(int item) {
+  // How bright each part of a colour is, and how much it counts for. Green looks the brightest.
+  static const uint8_t LIGHT[] = {0, 1, 4, 11};
+  GColor c = cats_color(item);
+  return 2 * LIGHT[c.r] + 7 * LIGHT[c.g] + LIGHT[c.b] >= 20 ? GColorBlack : GColorWhite;
+}
+bool cats_set_colors(const uint8_t *data, int size) {
+  if (size > MAX_CATS) size = MAX_CATS;
+  if (memcmp(s_colors, data, size) == 0) return false;
+  memcpy(s_colors, data, size);
+  persist_write_data(KEY_COLORS, s_colors, sizeof(s_colors));
   return true;
 }
 

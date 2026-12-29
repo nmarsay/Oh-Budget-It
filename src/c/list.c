@@ -1,5 +1,4 @@
 #include "list.h"
-#include "amount_view.h"
 #include "screens.h"
 
 static int item_in_row(const List *list, int row) { return list->count() - 1 - row; }
@@ -24,10 +23,15 @@ static void draw_row(GContext *g, const Layer *cell, MenuIndex *i, void *c) {
   x += inset;
   right -= inset;
 #endif
-  graphics_context_set_text_color(
-      g, menu_cell_layer_is_highlighted(cell) ? amount_view_text_color() : GColorBlack);
+  int item = item_in_row(list, i->row);
+  bool highlighted = menu_cell_layer_is_highlighted(cell);
+  if (highlighted) {
+    graphics_context_set_fill_color(g, list->color(item));
+    graphics_fill_rect(g, layer_get_bounds(cell), 0, GCornerNone);
+  }
+  graphics_context_set_text_color(g, highlighted ? list->text_color(item) : GColorBlack);
   // Only tall enough for one line, so a name that is too long ends in dots
-  graphics_draw_text(g, list->name(item_in_row(list, i->row)),
+  graphics_draw_text(g, list->name(item),
                      fonts_get_system_font(list->font.key),
                      GRect(x, text_top(size.h / 2, list->font), right - x,
                            list->font.height * 3 / 2),
@@ -63,8 +67,6 @@ static void load(Window *w) {
   menu_layer_set_callbacks(list->menu, list, (MenuLayerCallbacks){
     .get_num_rows = rows, .get_cell_height = row_height, .draw_row = draw_row,
     .select_click = pick_row});
-  // The highlight bar matches the ring around the amount
-  menu_layer_set_highlight_colors(list->menu, amount_view_ring_color(), amount_view_text_color());
   menu_layer_set_click_config_onto_window(list->menu, w);
   layer_add_child(root, menu_layer_get_layer(list->menu));
   start_at_bottom(list);

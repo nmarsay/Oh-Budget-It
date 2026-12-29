@@ -40,8 +40,8 @@ void ring_cut_corners(GContext *ctx, GRect bounds, GColor color) {
                        outer_radius(bounds) - bounds.size.w / 2, 0, TRIG_MAX_ANGLE);
 }
 
-void ring_fill_middle(GContext *ctx, GRect bounds) {
-  graphics_context_set_fill_color(ctx, GColorWhite);
+void ring_fill_middle(GContext *ctx, GRect bounds, GColor color) {
+  graphics_context_set_fill_color(ctx, color);
   graphics_fill_circle(ctx, grect_center_point(&bounds), ring_inner_radius(bounds));
 }
 
