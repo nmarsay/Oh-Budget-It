@@ -44,7 +44,29 @@ function add(message) {
   save(list);
 }
 function remove(time) { save(load().filter(function (s) { return s.t !== time; })); }
+// For each category: what was spent in the last month, and how many spends there were in the last
+// month, 3 months and year. They count back from today, not from a pay day.
+function stats(list) {
+  var now = new Date(), found = {};
+  function monthsAgo(months) {
+    // Some months are too short to have the same day
+    var last = new Date(now.getFullYear(), now.getMonth() - months + 1, 0);
+    last.setDate(Math.min(now.getDate(), last.getDate()));
+    return last.getTime() / 1000;
+  }
+  var month = monthsAgo(1), quarter = monthsAgo(3), year = monthsAgo(12);
+  list.forEach(function (s) {
+    var cat = found['_' + s.c] = found['_' + s.c] || { spent: 0, month: 0, quarter: 0, year: 0 };
+    if (s.t >= month) {
+      cat.spent += share(s);
+      cat.month++;
+    }
+    if (s.t >= quarter) cat.quarter++;
+    if (s.t >= year) cat.year++;
+  });
+  return found;
+}
 function latest() { return load().sort(function (a, b) { return a.t - b.t; }).pop(); }
 
 module.exports = { load: load, save: save, add: add, remove: remove, latest: latest, share: share,
-  pounds: pounds, makeCsv: makeCsv };
+  stats: stats, pounds: pounds, makeCsv: makeCsv };

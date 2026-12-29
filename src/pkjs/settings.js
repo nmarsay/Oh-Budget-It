@@ -7,12 +7,26 @@ var SPLIT_KEY = 'splitting';
 var WHERE_KEY = 'askWhere';
 var WHAT_KEY = 'askWhat';
 var TARGETS_KEY = 'targets';   // pence for each category's name
+var COLOURS_KEY = 'colours';   // for each category's name, like FF5500
+var SORT_KEY = 'sortedBy';     // the choice in the settings page's Sort by menu
 var PAY_KEY = 'payDay';
 var CLEARED_KEY = 'cleared';   // when the history was last deleted, in seconds
 
 // The same list is in src/c/settings.c, for a watch that hasn't heard from the phone yet
 var DEFAULT_CATS = ['Groceries', 'Eating out', 'Transport', 'Entertainment', 'Shopping', 'Holidays',
   'Charity', 'Bills', 'General'];
+
+// Colours for the categories, in the order the settings page shows them. The watch can show all
+// of these exactly.
+var COLOURS = [['FF0000', 'Red'], ['FF5555', 'Coral'], ['FF5500', 'Orange'], ['FFAA00', 'Amber'],
+  ['FFFF00', 'Yellow'], ['AAFF00', 'Lime'], ['00AA00', 'Green'], ['005500', 'Dark green'],
+  ['00FFAA', 'Mint'], ['00AAAA', 'Teal'], ['00FFFF', 'Cyan'], ['00AAFF', 'Sky blue'],
+  ['0055FF', 'Blue'], ['0000AA', 'Navy'], ['AA00FF', 'Violet'], ['AA00AA', 'Purple'],
+  ['FF00AA', 'Pink'], ['FFAAFF', 'Light pink'], ['AA5500', 'Brown'], ['555555', 'Grey']];
+// The order they are given out in, so that the first few look different from each other
+var FIRST_COLOURS = ['00AA00', 'FF5500', '0055FF', 'FF00AA', 'FFAA00', '00FFFF', 'FF0000', 'AA00FF',
+  'AA5500', '00AAAA', 'AAFF00', '0000AA', '555555', '005500', 'FFFF00', 'AA00AA', 'FF5555',
+  '00AAFF', '00FFAA', 'FFAAFF'];
 
 function loadCats() {
   try {
@@ -24,6 +38,23 @@ function loadCats() {
 function loadTargets() {
   try { return JSON.parse(localStorage.getItem(TARGETS_KEY)) || {}; } catch (e) { return {}; }
 }
+
+// The settings page has its own copy of this function too
+function freeColour(colours, used) {
+  return colours.filter(function (colour) { return used.indexOf(colour) < 0; })[0] || colours[0];
+}
+// Every category gets a colour, even if none has been chosen for it yet
+function loadColours() {
+  var saved = {}, colours = {}, cats = loadCats();
+  try { saved = JSON.parse(localStorage.getItem(COLOURS_KEY)) || {}; } catch (e) {}
+  var used = cats.map(function (name) { return saved[name]; });
+  cats.forEach(function (name) {
+    colours[name] = FIRST_COLOURS.indexOf(saved[name]) >= 0 ? saved[name] : freeColour(FIRST_COLOURS, used);
+    used.push(colours[name]);
+  });
+  return colours;
+}
+function loadSort() { return localStorage.getItem(SORT_KEY) || 'own'; }
 
 // Makes sure pay day settings make sense. type is month (on a day of the month), lastwork (the
 // last working day), week, fortnight or four (weeks). The last three count from a date.
@@ -65,7 +96,7 @@ function payPeriod(pay, today) {
 }
 
 // Checks the rows of the category table, or says what is wrong with them. Each has a name, the
-// name it was saved under before (was), and a target. The limits match MAX_CATS and NAME_SIZE
+// name it was saved under before (was), a target and a colour. The limits match MAX_CATS and NAME_SIZE
 // in src/c.
 function readCats(rows) {
   var list = [], seen = {}, problem = '';
@@ -84,7 +115,7 @@ function readCats(rows) {
       problem = problem || 'The target for "' + name + '" should be an amount, like 200 or 49.50.';
     }
     seen[key] = true;
-    list.push({ name: name, was: row.was || '', target: target });
+    list.push({ name: name, was: row.was || '', target: target, colour: row.colour });
   });
   if (!list.length) problem = problem || 'Add at least one category.';
   if (list.length > 20) problem = problem || 'That is ' + list.length + ' categories. The most is 20.';
@@ -107,14 +138,16 @@ function forWatch() {
 }
 
 function saveCats(list) {
-  var names = [], targets = {}, renamed = {};
+  var names = [], targets = {}, colours = {}, renamed = {};
   list.forEach(function (cat) {
     names.push(cat.name);
     if (cat.target) targets[cat.name] = Math.round(parseFloat(cat.target) * 100);
+    colours[cat.name] = cat.colour;
     if (cat.was && cat.was !== cat.name) renamed['_' + cat.was] = cat.name;
   });
   localStorage.setItem(CATS_KEY, JSON.stringify(names));
   localStorage.setItem(TARGETS_KEY, JSON.stringify(targets));
+  localStorage.setItem(COLOURS_KEY, JSON.stringify(colours));
   if (!Object.keys(renamed).length) return;
   // Past spends move to the new name
   spends.save(spends.load().map(function (s) {
@@ -134,6 +167,7 @@ function apply(result) {
   var cats = readCats(result.cats);
   if (cats.problem) return false;
   saveCats(cats.list);
+  localStorage.setItem(SORT_KEY, String(result.sort || 'own'));
   localStorage.setItem(PAY_KEY, JSON.stringify(checkPay(result.pay)));
   turn(SPLIT_KEY, result.split);
   turn(WHERE_KEY, result.where);
@@ -142,6 +176,7 @@ function apply(result) {
 }
 
 module.exports = { SPLIT_KEY: SPLIT_KEY, WHERE_KEY: WHERE_KEY, WHAT_KEY: WHAT_KEY,
-  DEFAULT_CATS: DEFAULT_CATS, loadCats: loadCats, loadTargets: loadTargets, loadPay: loadPay,
+  DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, FIRST_COLOURS: FIRST_COLOURS, loadCats: loadCats,
+  loadTargets: loadTargets, loadColours: loadColours, freeColour: freeColour, loadSort: loadSort, loadPay: loadPay,
   checkPay: checkPay, payPeriod: payPeriod, readCats: readCats, isOn: isOn, clearedAt: clearedAt,
   forWatch: forWatch, apply: apply };
