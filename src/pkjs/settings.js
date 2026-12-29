@@ -10,6 +10,7 @@ var TARGETS_KEY = 'targets';   // pence for each category's name
 var SORT_KEY = 'sortedBy';     // the choice in the settings page's Sort by menu
 var PAY_KEY = 'payDay';
 var GRAPH_KEY = 'totalGraph';   // how the watch draws the total: a number from TotalGraph in src/c/settings.h
+var SKIP_KEY = 'skipNoTarget';  // whether the watch leaves out the graphs of categories with no target
 var CLEARED_KEY = 'cleared';   // when the history was last deleted, in seconds
 
 // The same list is in src/c/settings.c, for a watch that hasn't heard from the phone yet
@@ -114,6 +115,7 @@ function forWatch() {
     AskWhere: isOn(WHERE_KEY) ? 1 : 0,
     AskWhat: isOn(WHAT_KEY) ? 1 : 0,
     TotalGraph: loadTotalGraph(),
+    SkipNoTarget: isOn(SKIP_KEY) ? 1 : 0,
     Cleared: clearedAt()
   };
 }
@@ -152,11 +154,12 @@ function apply(result) {
   turn(SPLIT_KEY, result.split);
   turn(WHERE_KEY, result.where);
   turn(WHAT_KEY, result.what);
+  turn(SKIP_KEY, result.skip);
   return true;
 }
 
 module.exports = { SPLIT_KEY: SPLIT_KEY, WHERE_KEY: WHERE_KEY, WHAT_KEY: WHAT_KEY,
-  DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, loadCats: loadCats,
+  SKIP_KEY: SKIP_KEY, DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, loadCats: loadCats,
   loadTargets: loadTargets, loadSort: loadSort, loadPay: loadPay, loadTotalGraph: loadTotalGraph,
   checkPay: checkPay, payPeriod: payPeriod, readCats: readCats, isOn: isOn, clearedAt: clearedAt,
   forWatch: forWatch, apply: apply };
