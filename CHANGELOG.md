@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.0
 
 - The highlight bar in the category list is the colour of the category, and stays that colour when you choose how to split the spend.
 - In each category's graph, the middle and the spent part of the ring are the category's colour, in place of white and yellow. The total has a white middle and a dark grey ring.
