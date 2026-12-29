@@ -40,6 +40,10 @@ function pageScript(data) {
     var row = make('tr');
     row.was = cat.was || '';
     row.grip = make('td', 'grip', '\u2630');
+    row.dot = make('button', 'dot');
+    row.dot.type = 'button';
+    row.dot.onclick = function () { openColours(row); };
+    setColour(row, cat.colour || freeColour(data.firstColours, colours()));
     row.name = make('input');
     row.name.value = cat.name;
     row.name.placeholder = 'Name';
@@ -56,6 +60,7 @@ function pageScript(data) {
     remove.onclick = function () { body.removeChild(row); update(); };
     row.name.oninput = row.target.oninput = update;
     row.appendChild(row.grip);
+    row.appendChild(make('td')).appendChild(row.dot);
     [row.name, row.target].forEach(function (input) { row.appendChild(make('td')).appendChild(input); });
     row.appendChild(row.spent);
     row.appendChild(make('td')).appendChild(remove);
@@ -64,6 +69,66 @@ function pageScript(data) {
     body.appendChild(row);
     return row;
   }
+
+  // Colours
+  function colours() { return rows().map(function (row) { return row.colour; }); }
+  function setColour(row, colour) {
+    var name = data.colours.filter(function (c) { return c[0] === colour; })[0][1];
+    row.colour = colour;
+    row.dot.style.background = '#' + colour;
+    row.dot.setAttribute('aria-label', 'Colour: ' + name);
+  }
+  function openColours(row) {
+    var others = rows().filter(function (other) { return other !== row; });
+    el('colourFor').textContent = 'Colour for ' + (row.name.value.trim() || 'this category');
+    el('colours').textContent = '';
+    data.colours.forEach(function (c) {
+      var cell = make('div'), button = make('button', 'dot' + (c[0] === row.colour ? ' chosen' : ''));
+      var user = others.filter(function (other) { return other.colour === c[0]; })[0];
+      button.style.background = '#' + c[0];
+      button.setAttribute('aria-label', c[1]);
+      button.onclick = function () {
+        setColour(row, c[0]);
+        el('picker').hidden = true;
+      };
+      cell.appendChild(button);
+      cell.appendChild(make('span', '', user ? user.name.value : ''));
+      el('colours').appendChild(cell);
+    });
+    el('picker').hidden = false;
+  }
+
+  // Sorting. It happens once, when it is chosen; the menu goes back to My own order when the list
+  // is no longer in the order it says.
+  var sorted = data.sort;
+  function target(row) { return Math.round(parseFloat(row.target.value.replace(/[£,\s]/g, '')) * 100); }
+  function compare(a, b) {
+    if (sorted === 'name') {
+      var first = a.name.value.trim(), second = b.name.value.trim();
+      if (!first || !second) return (first ? 0 : 1) - (second ? 0 : 1);
+      return first.toLowerCase().localeCompare(second.toLowerCase());
+    }
+    function value(row) {
+      if (sorted === 'target') return target(row) >= 0 ? target(row) : -1;
+      var stats = data.stats['_' + (row.was || row.name.value.trim())];
+      return stats ? stats[sorted] : 0;
+    }
+    return value(b) - value(a);
+  }
+  function inOrder() {
+    return rows().every(function (row, i, all) { return !i || compare(all[i - 1], row) <= 0; });
+  }
+  el('sort').onchange = function () {
+    sorted = el('sort').value;
+    if (sorted !== 'own') {
+      var before = rows();
+      // Some phones mix up rows that are equal, unless their old places decide it
+      before.slice().sort(function (a, b) {
+        return compare(a, b) || before.indexOf(a) - before.indexOf(b);
+      }).forEach(function (row) { body.appendChild(row); });
+    }
+    update();
+  };
 
   // Moves the rows around the one being dragged, which would lose the touch if it was moved
   function startDrag(e, row) {
@@ -75,11 +140,15 @@ function pageScript(data) {
       return box.top + box.height / 2;
     }
     function place() {
-      var other;
+      var other, next = row.nextElementSibling;
       while ((other = row.previousElementSibling) && y < middle(other)) {
         body.insertBefore(other, row.nextElementSibling);
       }
       while ((other = row.nextElementSibling) && y > middle(other)) body.insertBefore(other, row);
+      if (row.nextElementSibling !== next) {
+        sorted = 'own';
+        el('sort').value = sorted;
+      }
     }
     function move(e) { y = e.clientY; place(); }
     // Scroll when held near the top or bottom of the screen
@@ -102,6 +171,7 @@ function pageScript(data) {
   // Works out the period and the sums again, as the settings change
   function update() {
     var p = pay();
+    el('sort').value = sorted !== 'own' && inOrder() ? sorted : 'own';
     el('dayBox').hidden = p.type !== 'month';
     el('dateBox').hidden = !byDate(p.type);
     var sums = {}, total = 0, listed = 0, targets = 0;
@@ -124,11 +194,10 @@ function pageScript(data) {
       // A new row gets the spends of a category that was removed, if it has the same name
       var spent = row.was || !taken[key] ? sums[key] || 0 : 0;
       taken[key] = true;
-      var target = Math.round(parseFloat(row.target.value.replace(/[£,\s]/g, '')) * 100);
       row.spent.textContent = pounds(spent);
-      row.spent.className = 'money' + (target < spent ? ' over' : '');
+      row.spent.className = 'money' + (target(row) < spent ? ' over' : '');
       listed += spent;
-      if (target > 0) targets += target;
+      if (target(row) > 0) targets += target(row);
     });
     el('other').hidden = total === listed;
     el('otherSpent').textContent = pounds(total - listed);
@@ -156,13 +225,16 @@ function pageScript(data) {
     row.name.focus();
   };
   el('reset').onclick = function () {
-    var old = rows();
+    var old = rows(), used = colours();
     data.defaults.forEach(function (name) {
       // Keep the target and the spends of a category that is already there
       var match = old.filter(function (row) {
         return row.name.value.trim().toLowerCase() === name.toLowerCase();
       })[0];
-      addRow({ name: name, was: match ? match.was : '', target: match ? match.target.value : '' });
+      var colour = match ? match.colour : freeColour(data.firstColours, used);
+      used.push(colour);
+      addRow({ name: name, was: match ? match.was : '', target: match ? match.target.value : '',
+        colour: colour });
     });
     old.forEach(function (row) { body.removeChild(row); });
     update();
@@ -170,15 +242,17 @@ function pageScript(data) {
   };
   el('save').onclick = function () {
     var cats = readCats(rows().map(function (row) {
-      return { name: row.name.value, was: row.was, target: row.target.value };
+      return { name: row.name.value, was: row.was, target: row.target.value, colour: row.colour };
     }));
     var p = pay();
     var problem = cats.problem || (byDate(p.type) && !p.date ? 'Choose the date of one of your pay days.' : '');
     el('problem').textContent = problem;
     if (problem) return;
-    finish({ cats: cats.list, pay: p, split: el('split').checked, where: el('where').checked,
+    finish({ cats: cats.list, sort: el('sort').value, pay: p, split: el('split').checked, where: el('where').checked,
       what: el('what').checked });
   };
+  el('picker').onclick = function (e) { if (e.target === el('picker')) el('picker').hidden = true; };
+  el('closeColours').onclick = function () { el('picker').hidden = true; };
   el('copy').onclick = function () {
     el('csv').select();
     document.execCommand('copy');
@@ -198,16 +272,20 @@ function checkbox(id, key, text) {
 
 // Makes the page's address
 function make() {
-  var list = spends.load(), targets = settings.loadTargets();
+  var list = spends.load(), targets = settings.loadTargets(), colours = settings.loadColours();
   var total = list.reduce(function (sum, s) { return sum + spends.share(s); }, 0);
   var data = {
     pay: settings.loadPay(),
     defaults: settings.DEFAULT_CATS,
     cats: settings.loadCats().map(function (name) {
       var target = targets[name];
-      return { name: name, was: name,
+      return { name: name, was: name, colour: colours[name],
         target: target === undefined ? '' : spends.pounds(target).replace('.00', '') };
     }),
+    colours: settings.COLOURS,
+    firstColours: settings.FIRST_COLOURS,
+    sort: settings.loadSort(),
+    stats: spends.stats(list),
     // The longest period is five weeks, so these are enough for any of the pay day choices
     recent: list.filter(function (s) { return s.t > Date.now() / 1000 - 40 * 86400; })
       .map(function (s) { return [s.t, spends.share(s), s.c]; })
@@ -225,12 +303,20 @@ function make() {
     '#save{display:block;width:100%;background:#0055aa;border-color:#0055aa;color:#fff}' +
     'table{width:100%;border-collapse:collapse;table-layout:fixed}' +
     'th{text-align:left;font-size:14px;color:#555;padding:4px}td{padding:3px 2px}' +
-    'td input{width:100%;padding:8px 6px}.money{text-align:right}td.money{font-size:15px}' +
+    'td input{width:100%;padding:8px 5px}.money{text-align:right}td.money{font-size:15px}' +
     '.grip{text-align:center;font-size:22px;color:#777;cursor:grab;touch-action:none;' +
     '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
-    '.dragged{background:#cfe3f7}.remove{width:32px;height:38px;margin:0;padding:0;border:0;' +
+    '.dragged{background:#cfe3f7}.remove{width:28px;height:38px;margin:0;padding:0;border:0;' +
     'background:none;color:#777;font-size:24px}tfoot td{padding:8px 4px}' +
     '#totals td{border-top:2px solid #bbb;font-weight:bold}.over{color:#b00020;font-weight:bold}' +
+    '.dot{display:block;width:28px;height:28px;margin:0 auto;padding:0;border:1px solid #888;' +
+    'border-radius:50%}#picker{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1;' +
+    'background:rgba(0,0,0,.5)}#picker>div{position:absolute;right:0;bottom:0;left:0;' +
+    'max-height:100%;overflow:auto;box-sizing:border-box;padding:16px 12px;background:#fff}' +
+    '#colours{display:flex;flex-wrap:wrap;margin:12px 0}#colours div{width:20%;height:66px}' +
+    '#colours .dot{width:42px;height:42px}#colours .chosen{box-shadow:0 0 0 2px #fff,0 0 0 5px #222}' +
+    '#colours span{display:block;font-size:12px;color:#555;text-align:center;overflow:hidden;' +
+    'white-space:nowrap;text-overflow:ellipsis}' +
     '#problem{color:#b00020}#sure{border:2px solid #b00020;border-radius:6px;padding:12px}' +
     '#delete{color:#b00020;border-color:#b00020;background:#fff}' +
     '#really{background:#b00020;border-color:#b00020;color:#fff}</style>' +
@@ -243,17 +329,25 @@ function make() {
     '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
     '<p id="period"></p>' +
     '<h2>Categories</h2>' +
-    '<p>Press and hold \u2630, then drag to change the order. The watch opens on the top one, and ' +
-    'the Up button moves to the next. Targets are for each pay period, and you can leave them blank.</p>' +
-    '<table><colgroup><col style="width:34px"><col><col style="width:68px">' +
-    '<col style="width:78px"><col style="width:34px"></colgroup>' +
-    '<thead><tr><th></th><th>Category</th><th class="money">Target</th><th class="money">Spent</th>' +
+    '<p>Sort the list, or press and hold \u2630 and drag. The watch uses this order: it opens on the ' +
+    'top one, and Up moves to the next. Targets are for each pay period, and can be blank.</p>' +
+    '<label>Sort by <select id="sort"><option value="own">My own order</option>' +
+    '<option value="name">Name</option><option value="target">Target</option>' +
+    '<option value="spent">Spent, last month</option>' +
+    '<option value="month">Number of spends, last month</option>' +
+    '<option value="quarter">Number of spends, last 3 months</option>' +
+    '<option value="year">Number of spends, last year</option></select></label>' +
+    '<table><colgroup><col style="width:28px"><col style="width:34px"><col>' +
+    '<col style="width:58px"><col style="width:72px"><col style="width:28px"></colgroup>' +
+    '<thead><tr><th></th><th></th><th>Category</th><th class="money">Target</th><th class="money">Spent</th>' +
     '<th></th></tr></thead><tbody id="rows"></tbody><tfoot>' +
-    '<tr id="other"><td></td><td colspan="2">Other categories</td>' +
+    '<tr id="other"><td></td><td></td><td colspan="2">Other categories</td>' +
     '<td id="otherSpent" class="money"></td><td></td></tr>' +
-    '<tr id="totals"><td></td><td>Total</td><td id="targetTotal" class="money"></td>' +
+    '<tr id="totals"><td></td><td></td><td>Total</td><td id="targetTotal" class="money"></td>' +
     '<td id="spentTotal" class="money"></td><td></td></tr></tfoot></table>' +
     '<button id="add">Add category</button><button id="reset">Reset categories</button><p id="note"></p>' +
+    '<div id="picker" hidden><div><b id="colourFor"></b><div id="colours"></div>' +
+    '<button id="closeColours">Cancel</button></div></div>' +
     '<h2>On the watch</h2>' +
     checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
     '<p>The watch then asks how many ways to split each one, from Personal (just you) and ' +
@@ -271,7 +365,8 @@ function make() {
     'undone, so copy the CSV first if you might want them. Your categories, targets and pay day ' +
     'stay. Any other changes on this page won\'t be saved.</p>' +
     '<button id="really">Yes, delete everything</button><button id="keep">Cancel</button></div>' +
-    '<script>' + settings.payPeriod.toString() + settings.readCats.toString() + '(' + pageScript.toString() + ')(' +
+    '<script>' + settings.payPeriod.toString() + settings.readCats.toString() +
+    settings.freeColour.toString() + '(' + pageScript.toString() + ')(' +
     JSON.stringify(data).replace(/</g, '\\u003c') + ');</script>';
 
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
