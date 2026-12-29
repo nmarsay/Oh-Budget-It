@@ -1,11 +1,11 @@
 {
   "name": "oh-budget-it",
   "author": "Niall",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Budget Beta",
+    "displayName": "Budget Beta 1",
     "uuid": "d03bb377-7149-4e8c-ab44-8163421330ff",
     "sdkVersion": "3",
     "enableMultiJS": true,
