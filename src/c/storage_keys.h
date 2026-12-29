@@ -10,5 +10,6 @@
 #define KEY_ASK_WHAT 6
 #define KEY_BUDGET 7          // the targets and what has been spent, for the graphs
 #define KEY_COLORS 8          // the categories' colours, in the same order
+#define KEY_TOTAL_GRAPH 9     // how to draw the graph of the total
 #define KEY_FIRST_SPEND 10    // the queue, up to 39
 #define KEY_FIRST_CAT 100     // the categories' names, up to 119

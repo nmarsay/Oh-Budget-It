@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The graph of the total can be a donut, with a slice for each category. The whole ring is either your budget or what you have spent. Choose it in the settings, under Display.
+
 ## 2.4.0
 
 - The highlight bar in the category list is the colour of the category, and stays that colour when you choose how to split the spend.

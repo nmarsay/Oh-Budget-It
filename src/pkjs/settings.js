@@ -10,6 +10,7 @@ var TARGETS_KEY = 'targets';   // pence for each category's name
 var COLOURS_KEY = 'colours';   // for each category's name, like FF5500
 var SORT_KEY = 'sortedBy';     // the choice in the settings page's Sort by menu
 var PAY_KEY = 'payDay';
+var GRAPH_KEY = 'totalGraph';   // how the watch draws the total: a number from TotalGraph in src/c/settings.h
 var CLEARED_KEY = 'cleared';   // when the history was last deleted, in seconds
 
 // The same list is in src/c/settings.c, for a watch that hasn't heard from the phone yet
@@ -54,6 +55,7 @@ function loadColours() {
   });
   return colours;
 }
+function loadTotalGraph() { return Number(localStorage.getItem(GRAPH_KEY)) || 0; }
 function loadSort() { return localStorage.getItem(SORT_KEY) || 'own'; }
 
 // Makes sure pay day settings make sense. type is month (on a day of the month), lastwork (the
@@ -143,6 +145,7 @@ function forWatch() {
     Splitting: isOn(SPLIT_KEY) ? 1 : 0,
     AskWhere: isOn(WHERE_KEY) ? 1 : 0,
     AskWhat: isOn(WHAT_KEY) ? 1 : 0,
+    TotalGraph: loadTotalGraph(),
     Cleared: clearedAt()
   };
 }
@@ -179,6 +182,7 @@ function apply(result) {
   saveCats(cats.list);
   localStorage.setItem(SORT_KEY, String(result.sort || 'own'));
   localStorage.setItem(PAY_KEY, JSON.stringify(checkPay(result.pay)));
+  localStorage.setItem(GRAPH_KEY, String(Number(result.graph) || 0));
   turn(SPLIT_KEY, result.split);
   turn(WHERE_KEY, result.where);
   turn(WHAT_KEY, result.what);
@@ -188,5 +192,6 @@ function apply(result) {
 module.exports = { SPLIT_KEY: SPLIT_KEY, WHERE_KEY: WHERE_KEY, WHAT_KEY: WHAT_KEY,
   DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, FIRST_COLOURS: FIRST_COLOURS, loadCats: loadCats,
   loadTargets: loadTargets, loadColours: loadColours, freeColour: freeColour, loadSort: loadSort, loadPay: loadPay,
+  loadTotalGraph: loadTotalGraph,
   checkPay: checkPay, payPeriod: payPeriod, readCats: readCats, isOn: isOn, clearedAt: clearedAt,
   forWatch: forWatch, apply: apply };

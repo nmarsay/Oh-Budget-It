@@ -67,6 +67,11 @@ bool cats_set_colors(const uint8_t *data, int size) {
   return true;
 }
 
+TotalGraph total_graph(void) { return persist_read_int(KEY_TOTAL_GRAPH); }
+void total_graph_set(int choice) {
+  if (choice != (int)total_graph()) persist_write_int(KEY_TOTAL_GRAPH, choice);
+}
+
 bool setting_is_on(int key) { return persist_read_bool(key); }
 void setting_turn(int key, bool on) {
   // The phone sends every setting each time the app opens, and few have changed
