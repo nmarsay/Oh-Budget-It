@@ -36,6 +36,18 @@ function pageScript(data) {
   // The categories. Each row keeps the name its spends were saved under.
   var body = el('rows');
   function rows() { return Array.prototype.slice.call(body.children); }
+  // A box to type in. It ignores touches until it is tapped, so that holding it moves the row
+  // and doesn't select its text.
+  function cell(className, input) {
+    var box = make('span', className);
+    box.appendChild(input);
+    box.onclick = function (e) {
+      if (e.target === input) return;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    };
+    return box;
+  }
   function addRow(cat) {
     var row = make('div', 'row');
     row.was = cat.was || '';
@@ -44,11 +56,11 @@ function pageScript(data) {
     row.dot.type = 'button';
     row.dot.onclick = function () { openColours(row); };
     setColour(row, cat.colour || freeColour(data.firstColours, colours()));
-    row.name = make('input', 'name');
+    row.name = make('input');
     row.name.value = cat.name;
     row.name.placeholder = 'Name';
     row.name.setAttribute('aria-label', 'Category');
-    row.target = make('input', 'target');
+    row.target = make('input');
     row.target.value = cat.target;
     row.target.placeholder = '\u2013';
     row.target.setAttribute('inputmode', 'decimal');
@@ -59,11 +71,9 @@ function pageScript(data) {
     remove.setAttribute('aria-label', 'Remove category');
     remove.onclick = function () { body.removeChild(row); update(); };
     row.name.oninput = row.target.oninput = update;
-    [row.grip, row.dot, row.name, row.target, row.spent, remove].forEach(function (part) {
-      row.appendChild(part);
-    });
-    row.grip.addEventListener('pointerdown', function (e) { startDrag(e, row); });
-    row.grip.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    [row.grip, row.dot, cell('name', row.name), cell('target', row.target), row.spent, remove]
+      .forEach(function (part) { row.appendChild(part); });
+    row.addEventListener('pointerdown', function (e) { hold(e, row); });
     body.appendChild(row);
     return row;
   }
@@ -129,10 +139,48 @@ function pageScript(data) {
     update();
   };
 
+  // Holding a row still starts a drag. Moving first is a scroll, and letting go is a tap. The
+  // grip starts one straight away.
+  var dragging = false, dropped = 0;
+  function hold(e, row) {
+    if (dragging || e.isPrimary === false || e.button > 0 || e.target.tagName === 'INPUT') return;
+    var x = e.clientX, y = e.clientY;
+    if (e.target === row.grip) {
+      e.preventDefault();
+      startDrag(row, y);
+      return;
+    }
+    var timer = setTimeout(function () {
+      forget();
+      startDrag(row, y);
+    }, 350);
+    function moved(e) { if (Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10) forget(); }
+    function forget() {
+      clearTimeout(timer);
+      document.removeEventListener('pointermove', moved);
+      document.removeEventListener('pointerup', forget);
+      document.removeEventListener('pointercancel', forget);
+    }
+    document.addEventListener('pointermove', moved);
+    document.addEventListener('pointerup', forget);
+    document.addEventListener('pointercancel', forget);
+  }
+  // Keeps the page still during a drag
+  body.addEventListener('touchmove', function (e) { if (dragging) e.preventDefault(); }, { passive: false });
+  body.addEventListener('contextmenu', function (e) { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+  // Letting go of a row isn't a tap on whatever is under the finger
+  body.addEventListener('click', function (e) {
+    if (Date.now() - dropped < 400) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
   // Moves the rows around the one being dragged, which would lose the touch if it was moved
-  function startDrag(e, row) {
-    e.preventDefault();
-    var y = e.clientY;
+  function startDrag(row, y) {
+    dragging = true;
+    if (document.activeElement) document.activeElement.blur();
+    if (navigator.vibrate) navigator.vibrate(30);
     row.className = 'row dragged';
     function middle(other) {
       var box = other.getBoundingClientRect();
@@ -157,6 +205,8 @@ function pageScript(data) {
     }, 20);
     function stop() {
       clearInterval(timer);
+      dragging = false;
+      dropped = Date.now();
       row.className = 'row';
       update();
       document.removeEventListener('pointermove', move);
@@ -327,13 +377,18 @@ function make() {
     'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
     'border-radius:6px;background:var(--button);color:var(--text)}' +
     'details{margin:12px 0;color:var(--soft)}summary{padding:6px 0}.soft{margin:4px 0;color:var(--soft)}' +
-    '.row{display:flex;align-items:center;padding:5px 0}.row input{padding:8px 5px}' +
+    '.row{display:flex;align-items:center;padding:5px 0;' +
+    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
+    '.row input{width:100%;padding:8px 5px;pointer-events:none;-webkit-user-select:text;user-select:text}' +
+    '.row input:focus{pointer-events:auto}.target input{text-align:right}' +
     '.grip,.remove{width:28px}.space{width:34px}.name{flex:1 1 0;min-width:0}' +
     '.target{width:56px;margin-left:4px;text-align:right}.spent{width:72px;text-align:right;font-size:15px}' +
     '.head,.head .spent{font-size:14px;color:var(--soft)}#totals{border-top:2px solid var(--line);font-weight:bold}' +
     '#totals .target{width:80px}.over{color:var(--bad);font-weight:bold}' +
-    '.grip{text-align:center;font-size:22px;color:var(--soft);cursor:grab;touch-action:none;' +
-    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
+    '.grip{text-align:center;font-size:22px;color:var(--soft);cursor:grab;touch-action:none}' +
+    // Very small phones need the room for the names, and any part of the row can be held
+    '@media (max-width:340px){.grip{display:none}body{padding-left:8px;padding-right:8px}' +
+    '.row input{font-size:15px}}' +
     // The one being moved. Its boxes are see-through, so the colour fills the whole row.
     '.dragged{background:#0055aa;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.5)}' +
     '.dragged *,.dragged .remove{color:#fff}.dragged input{background:none;border-color:#fff}' +
@@ -374,7 +429,7 @@ function make() {
     '<span id="spentTotal" class="spent"></span><span class="space" style="width:28px"></span></div>' +
     '<button id="add">Add category</button><button id="reset">Reset categories</button>' +
     '<details><summary>How this works</summary>' +
-    '<p>Hold \u2630 and drag to move a category. The watch opens on the top one, and Up moves to the next.</p>' +
+    '<p>Hold a category anywhere, then drag to move it. The watch opens on the top one, and Up moves to the next.</p>' +
     '<p>Targets are for each pay period, and can be blank. An amount over its target turns red.</p>' +
     '</details>' +
     '<div id="picker" hidden><div><b id="colourFor"></b><div id="colours"></div>' +
