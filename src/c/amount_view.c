@@ -126,7 +126,8 @@ static int ring_for(int amount, int *angle) {
 
 void amount_view_set(int pounds, int pence, bool editing_pence) {
   snprintf(s_text[POUNDS], sizeof(s_text[POUNDS]), "%s%d", currency_text(CURRENCY_SYMBOL), pounds);
-  snprintf(s_text[DOT], sizeof(s_text[DOT]), "%s", currency_is_whole() ? "" : ".");
+  // A whole number has a gap instead, to make room for the box
+  snprintf(s_text[DOT], sizeof(s_text[DOT]), "%s", currency_is_whole() ? " " : ".");
   snprintf(s_text[PENCE], sizeof(s_text[PENCE]), "%02d", pence);
   s_active = editing_pence ? PENCE : POUNDS;
 
