@@ -4,12 +4,13 @@ var budget = require('./budget');
 var recurring = require('./recurring');
 var spends = require('./spends');
 var settings = require('./settings');
+var shops = require('./shops');
 var settingsPage = require('./settings_page');
 
-// The budget, and the latest spend for Undo last. The watch only uses that spend when it has none
+// The budget, the most used shops, and the latest spend for Undo last. The watch only uses that spend when it has none
 // of its own to undo.
 function amounts() {
-  var message = { Budget: budget.forWatch() }, last = spends.latest();
+  var message = { Budget: budget.forWatch(), Shops: shops.forWatch() }, last = spends.latest();
   if (last) {
     message.Time = spends.id(last);
     message.Amount = last.p;
@@ -31,12 +32,29 @@ Pebble.addEventListener('ready', function () {
   Pebble.sendAppMessage(message);
 });
 
+// When the watch asks where first, it checks the shop (1), then asks for the category (2)
+function answer(p) {
+  if (p.Check === 1) {
+    var shop = shops.check(p.Where);
+    return { Check: 1, Where: shop.name, Sure: shop.sure };
+  }
+  var guess = shops.guess(p.Where, p.What, settings.loadCats());
+  return { Check: 2, Category: guess.cat, Sure: guess.sure ? 1 : 0 };
+}
+
 var budgetTimer;
 Pebble.addEventListener('appmessage', function (e) {
   var p = e.payload;
-  if (p.Undo !== undefined) spends.remove(p.Undo);
+  if (p.Check !== undefined) {
+    Pebble.sendAppMessage(answer(p));
+    return;
+  }
+  if (p.Undo !== undefined) shops.undone((spends.remove(p.Undo) || {}).where);
   // The watch can still be holding spends from before the history was deleted
-  else if (p.Time > settings.clearedAt()) spends.add(p);
+  else if (p.Time > settings.clearedAt()) {
+    spends.add(p);
+    shops.added(p.Where);
+  }
   // The watch adds these up too, but this puts it right if anything went wrong on the way.
   // It waits for a gap, so that a queue of spends gets one answer.
   clearTimeout(budgetTimer);

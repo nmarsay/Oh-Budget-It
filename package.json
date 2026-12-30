@@ -22,7 +22,8 @@
       "actions": []
     },
     "messageKeys": ["Time", "Amount", "Category", "Ready", "Categories", "Split", "Splitting", "Undo",
-      "Where", "What", "AskWhere", "AskWhat", "Cleared", "Budget", "TotalGraph", "SkipNoTarget", "Currency"],
+      "Where", "What", "AskWhere", "AskWhat", "Cleared", "Budget", "TotalGraph", "SkipNoTarget", "Currency",
+      "WhereFirst", "Shops", "Check", "Sure"],
     "resources": {
       "media": [
         { "type": "bitmap", "name": "IMAGE_MENU_ICON", "file": "images/icon.png", "menuIcon": true }

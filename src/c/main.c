@@ -7,8 +7,10 @@
 #include "phone.h"
 #include "settings.h"
 #include "undo_screen.h"
+#include "where_screen.h"
 
-// The screens go: amount, category, split, questions, done. The README lists the files.
+// The screens go: amount, category, split, questions, done. Or, where first: amount, where, what,
+// category, split, done. The README lists the files.
 int main(void) {
   cats_load();
   currency_load();
@@ -16,6 +18,7 @@ int main(void) {
   menus_create();
   undo_screen_create();
   ask_screen_create();
+  where_screen_create();
   phone_open();
   amount_screen_open();
   app_event_loop();

@@ -16,8 +16,11 @@ static Window *s_windows[NUM_ANSWERS];
 static TextLayer *s_text[NUM_ANSWERS][3];
 static DictationSession *s_dictation;
 static int s_question;  // the one being answered
+static void (*s_done)(void);   // what to do after the last question
+static void (*s_heard)(void);  // what to do after this answer
 
 static void ask_from(int i);
+static void ask_next(void) { ask_from(s_question + 1); }
 
 static void heard(DictationSession *d, DictationSessionStatus status, char *text, void *ctx) {
   // If it didn't work, the watch has said why and the question is still on the screen
@@ -31,22 +34,27 @@ static void heard(DictationSession *d, DictationSessionStatus status, char *text
     if (n > 0 && (answer[n - 1] & 0x80)) n--;
     answer[n] = '\0';
   }
-  ask_from(s_question + 1);
+  s_heard();
 }
 static bool can_listen(void) {
   if (!s_dictation) s_dictation = dictation_session_create(0, heard, NULL);
   return s_dictation != NULL;
 }
 
-// Asks the first question, from this one on, that is turned on. After the last one it saves.
+// Asks the first question, from this one on, that is turned on. After the last one it is done.
 static void ask_from(int i) {
   while (i < NUM_ANSWERS && !setting_is_on(QUESTIONS[i].setting)) i++;
   if (i < NUM_ANSWERS && can_listen()) window_stack_push(s_windows[i], true);
-  else new_spend_save();
+  else s_done();
 }
-void ask_screen_start(void) {
-  memset(g_new_spend.answers, 0, sizeof(g_new_spend.answers));
-  ask_from(0);
+void ask_screen_start(int question, void (*done)(void)) {
+  s_done = done;
+  ask_from(question);
+}
+bool ask_screen_listen(void (*heard_it)(void)) {
+  s_question = 0;
+  s_heard = heard_it;
+  return can_listen() && dictation_session_start(s_dictation) == DictationSessionStatusSuccess;
 }
 
 // The buttons get a pointer to their question, not its number: the watch takes a zero to mean
@@ -54,6 +62,7 @@ void ask_screen_start(void) {
 static int question_number(void *c) { return (const Question *)c - QUESTIONS; }
 static void speak(ClickRecognizerRef r, void *c) {
   s_question = question_number(c);
+  s_heard = ask_next;
   if (dictation_session_start(s_dictation) != DictationSessionStatusSuccess) {
     text_layer_set_text(s_text[s_question][1], "Can't listen");
   }

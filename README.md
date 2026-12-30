@@ -22,6 +22,19 @@ For spends that repeat, such as rent, use **Add recurring spend** below that lis
 
 To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets, the pay day and recurring spends stay.
 
+## Where first
+
+To be asked where before the category, set **After the amount, ask for** in the settings, under Input. The order is then the amount, where, what (if it is turned on), the category if it isn't clear, then how to split it (if that is turned on).
+
+- **The list** has up to 10 shops, with the ones you have used most in the last 3 months first. The bar starts on **Say a shop**, and **Skip** is at the end.
+- **Names that are really the same** become the spelling you use most: Tesco, tesco. and Tesco's are one shop. Capitals, accents, spaces, punctuation, double letters, "the" at the start and an "s" at the end of a word don't count.
+- **Names that are nearly the same** get a question, such as "Did you mean Sainsbury's?". Say yes and the phone remembers what it heard, so it won't ask about that again.
+- **New shops** are checked with you before they are added.
+- **The category** comes from your last 5 spends at that shop, or from the ones for the same thing if you say what. If they all agree, it is filled in. If not, the list opens on the likeliest one.
+- **Undo last** makes the phone ask for the category the next time you use that shop, and forget the names it learnt for it.
+
+The phone does all of this in `src/pkjs/shops.js`, using the spends it already has. To make it ask about more or fewer names, change `LIKE`. Without the phone you can still pick from the list, and the watch asks for the category.
+
 ## Currency
 
 Choose one of 20 currencies in the settings, under Input. It starts as pounds. Changing it doesn't convert anything: £12.34 becomes $12.34. The CSV has no symbols, so it looks the same in any currency.
@@ -137,6 +150,7 @@ The watch's code is in `src/c`:
 | `budget.c` | What has been spent in this pay period, for the graphs |
 | `menus.c` | The category, split and options lists |
 | `ask_screen.c` | The spoken Where and What |
+| `where_screen.c` | The list of shops and the questions about them, when where is asked first |
 | `undo_screen.c` | Undo last |
 | `done_screen.c` | The last screen, which says what happened |
 | `new_spend.c` | The spend being entered, and saving it |
@@ -147,7 +161,7 @@ The watch's code is in `src/c`:
 | `phone.c` | Messages to and from the phone |
 | `list.c`, `text.c`, `ring.c`, `tween.c`, `screens.c` | Shared by the screens: lists, fitting text, drawing rings, movement, and closing screens |
 
-The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `recurring.js` (spends that repeat), `currency.js` (the currencies), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
+The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `shops.js` (which shop was meant, and its likely category), `recurring.js` (spends that repeat), `currency.js` (the currencies), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
 
 ## Building
 

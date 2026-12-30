@@ -5,14 +5,36 @@
 #include "done_screen.h"
 #include "graph_screen.h"
 #include "menus.h"
+#include "new_spend.h"
 #include "settings.h"
 #include "spends.h"
 #include "storage_keys.h"
+#include "where_screen.h"
 
 static bool s_sending;
+static PhoneCheck s_check;  // waiting to be sent, ahead of the queue
+
+static bool send_check(void) {
+  DictionaryIterator *it;
+  if (app_message_outbox_begin(&it) != APP_MSG_OK) return false;
+  dict_write_int32(it, MESSAGE_KEY_Check, s_check);
+  dict_write_cstring(it, MESSAGE_KEY_Where, g_new_spend.answers[0]);
+  dict_write_cstring(it, MESSAGE_KEY_What, g_new_spend.answers[1]);
+  return app_message_outbox_send() == APP_MSG_OK;
+}
+void phone_check(PhoneCheck check) {
+  s_check = check;
+  if (check) phone_send_next();
+}
 
 void phone_send_next(void) {
-  if (s_sending || queue_count() == 0) return;
+  if (s_sending) return;
+  if (s_check) {
+    s_sending = send_check();
+    s_check = CHECK_NOTHING;
+    return;
+  }
+  if (queue_count() == 0) return;
   QueuedSpend q;
   queue_read(0, &q);
   DictionaryIterator *it;
@@ -31,6 +53,10 @@ void phone_send_next(void) {
 }
 static void sent(DictionaryIterator *it, void *ctx) {
   s_sending = false;
+  if (dict_find(it, MESSAGE_KEY_Check)) {
+    phone_send_next();
+    return;
+  }
   QueuedSpend q;
   queue_read(0, &q);
   queue_remove_first();
@@ -48,6 +74,16 @@ static void received(DictionaryIterator *it, void *ctx) {
   Tuple *cats = dict_find(it, MESSAGE_KEY_Categories);
   if (cats && cats->type == TUPLE_CSTRING && cats_set(cats->value->cstring)) menus_refresh_categories();
   receive_setting(it, MESSAGE_KEY_Splitting, KEY_SPLITTING);
+  Tuple *check = dict_find(it, MESSAGE_KEY_Check), *sure = dict_find(it, MESSAGE_KEY_Sure);
+  if (check && sure) {
+    Tuple *text = dict_find(it, MESSAGE_KEY_Where);
+    if (!text) text = dict_find(it, MESSAGE_KEY_Category);
+    if (text) where_answer(check->value->int32, text->value->cstring, sure->value->int32);
+    return;
+  }
+  Tuple *shops = dict_find(it, MESSAGE_KEY_Shops);
+  if (shops) where_set_shops(shops->value->cstring);
+  receive_setting(it, MESSAGE_KEY_WhereFirst, KEY_WHERE_FIRST);
   receive_setting(it, MESSAGE_KEY_AskWhere, KEY_ASK_WHERE);
   receive_setting(it, MESSAGE_KEY_AskWhat, KEY_ASK_WHAT);
   receive_setting(it, MESSAGE_KEY_SkipNoTarget, KEY_SKIP_NO_TARGET);
@@ -81,5 +117,5 @@ void phone_open(void) {
   app_message_register_outbox_sent(sent);
   app_message_register_outbox_failed(failed);
   // Room for the longest list of categories with the budget and settings, and the longest spend
-  app_message_open(MAX_CATS * NAME_SIZE + sizeof(Budget) + 260, 256);
+  app_message_open(MAX_CATS * NAME_SIZE + sizeof(Budget) + 540, 256);
 }

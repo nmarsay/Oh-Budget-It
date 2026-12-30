@@ -1,6 +1,6 @@
 #include "screens.h"
 
-#define MAX_SCREENS 12
+#define MAX_SCREENS 14
 static Window *s_screens[MAX_SCREENS];
 static int s_num_screens;
 

@@ -8,6 +8,7 @@ var CATS_KEY = 'categories';
 var SPLIT_KEY = 'splitting';
 var WHERE_KEY = 'askWhere';
 var WHAT_KEY = 'askWhat';
+var FIRST_KEY = 'whereFirst';   // whether the watch asks where before the category
 var TARGETS_KEY = 'targets';   // pence for each category's name
 var SORT_KEY = 'sortedBy';     // the choice in the settings page's Sort by menu
 var PAY_KEY = 'payDay';
@@ -122,6 +123,7 @@ function forWatch() {
     Splitting: isOn(SPLIT_KEY) ? 1 : 0,
     AskWhere: isOn(WHERE_KEY) ? 1 : 0,
     AskWhat: isOn(WHAT_KEY) ? 1 : 0,
+    WhereFirst: isOn(FIRST_KEY) ? 1 : 0,
     TotalGraph: loadTotalGraph(),
     SkipNoTarget: isOn(SKIP_KEY) ? 1 : 0,
     // The watch forgets the spends it could undo from before this, as they may be out of date
@@ -151,6 +153,7 @@ function apply(result) {
   if (result.clear) {
     saveTime(CLEARED_KEY);
     spends.save([]);
+    localStorage.setItem('heardAs', '');  // what shops.js has learnt from them
     return true;
   }
   if (!result.cats) return false;
@@ -169,13 +172,14 @@ function apply(result) {
   localStorage.setItem(PAY_KEY, JSON.stringify(checkPay(result.pay)));
   localStorage.setItem(GRAPH_KEY, String(Number(result.graph) || 0));
   turn(SPLIT_KEY, result.split);
+  turn(FIRST_KEY, result.first);
   turn(WHERE_KEY, result.where);
   turn(WHAT_KEY, result.what);
   turn(SKIP_KEY, result.skip);
   return true;
 }
 
-module.exports = { SPLIT_KEY: SPLIT_KEY, WHERE_KEY: WHERE_KEY, WHAT_KEY: WHAT_KEY,
+module.exports = { SPLIT_KEY: SPLIT_KEY, WHERE_KEY: WHERE_KEY, WHAT_KEY: WHAT_KEY, FIRST_KEY: FIRST_KEY,
   SKIP_KEY: SKIP_KEY, DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, loadCats: loadCats,
   loadTargets: loadTargets, loadSort: loadSort, loadPay: loadPay, loadTotalGraph: loadTotalGraph,
   checkPay: checkPay, payPeriod: payPeriod, readCats: readCats, isOn: isOn, clearedAt: clearedAt,
