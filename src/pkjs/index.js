@@ -1,6 +1,7 @@
 // The phone's side of the app: messages to and from the watch, and opening the settings.
 
 var budget = require('./budget');
+var recurring = require('./recurring');
 var spends = require('./spends');
 var settings = require('./settings');
 var settingsPage = require('./settings_page');
@@ -24,6 +25,7 @@ function forWatch() {
   return message;
 }
 Pebble.addEventListener('ready', function () {
+  recurring.addDue();
   var message = forWatch();
   message.Ready = 1;
   Pebble.sendAppMessage(message);
@@ -51,5 +53,7 @@ Pebble.addEventListener('webviewclosed', function (e) {
   try { result = JSON.parse(e.response); } catch (err) {
     try { result = JSON.parse(decodeURIComponent(e.response)); } catch (err2) { return; }
   }
-  if (result && settings.apply(result)) Pebble.sendAppMessage(forWatch());
+  if (!result || !settings.apply(result)) return;
+  recurring.addDue();  // one can start today
+  Pebble.sendAppMessage(forWatch());
 });

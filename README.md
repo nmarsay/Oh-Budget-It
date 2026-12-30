@@ -18,7 +18,9 @@ To see your total, which counts only your share of split spends, and copy your s
 
 To correct a spend from the last month, choose Spends in the settings, open its day and tap it. Only today is open to start with, and each day shows its total. You can change its cost, split, category, date, where and what, or delete it. Nothing changes until you press Save changes, and until then you can put a deleted spend back. The graphs are updated when you save. The watch then forgets its own list for Undo last and gets the latest spend from the phone, so it needs the phone connected to undo spends from before that.
 
-To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets and the pay day stay.
+For spends that repeat, such as rent, use **Add recurring spend** below that list. Each needs a What, a cost, a category, how often it repeats and its next date, and can be split. The phone adds it, dated the day it was due, the first time you open the app on the watch with the phone connected after that, and catches up on any it missed. One on the 31st uses the last day of shorter months. Changing or deleting a recurring spend leaves the ones it has already added. Undo last only covers spends from the watch, so delete an added one in the Spends tab.
+
+To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets, the pay day and recurring spends stay.
 
 ## Pay day
 
@@ -130,7 +132,7 @@ The watch's code is in `src/c`:
 | `phone.c` | Messages to and from the phone |
 | `list.c`, `text.c`, `ring.c`, `tween.c`, `screens.c` | Shared by the screens: lists, fitting text, drawing rings, movement, and closing screens |
 
-The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
+The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `recurring.js` (spends that repeat), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
 
 ## Building
 

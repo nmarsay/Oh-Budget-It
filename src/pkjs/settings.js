@@ -1,5 +1,6 @@
 // The settings, which are kept on the phone. The watch has a copy of the ones it needs.
 
+var recurring = require('./recurring');
 var spends = require('./spends');
 
 var CATS_KEY = 'categories';
@@ -153,6 +154,7 @@ function apply(result) {
   if (cats.problem) return false;
   saveCats(cats.list);
   // After the categories, as these have the new names
+  if (result.recurring) recurring.save(result.recurring);
   if (result.spends && result.spends.length) {
     spends.edit(result.spends);
     saveTime(EDITED_KEY);
