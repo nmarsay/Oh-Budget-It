@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A new Spends tab in the settings lists your spends from the last month. Tap one to change its cost, split, category, date, where or what, or to delete it.
+- A new Spends tab in the settings lists your spends from the last month, under days that open and close. Tap one to change its cost, split, category, date, where or what, or to delete it.
 
 ## 2.8.0
 

@@ -16,7 +16,7 @@ If the phone isn't connected, the watch holds up to 30 spends, or undos, and sen
 
 To see your total, which counts only your share of split spends, and copy your spends as CSV, open the app's settings in the Pebble phone app and choose Export. The history is stored only on the phone, so removing the app may erase it.
 
-To correct a spend from the last month, choose Spends in the settings and tap it. You can change its cost, split, category, date, where and what, or delete it. Nothing changes until you press Save changes, and until then you can put a deleted spend back. The graphs are updated when you save. The watch then forgets its own list for Undo last and gets the latest spend from the phone, so it needs the phone connected to undo spends from before that.
+To correct a spend from the last month, choose Spends in the settings, open its day and tap it. Only today is open to start with, and each day shows its total. You can change its cost, split, category, date, where and what, or delete it. Nothing changes until you press Save changes, and until then you can put a deleted spend back. The graphs are updated when you save. The watch then forgets its own list for Undo last and gets the latest spend from the phone, so it needs the phone connected to undo spends from before that.
 
 To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets and the pay day stay.
 

@@ -244,22 +244,29 @@ function pageScript(data) {
     return new Date(s.t * 1000).setHours(0, 0, 0, 0) > Date.now() ? 'The date can\'t be after today.' : '';
   }
 
-  // The list of spends, newest first. Only one is open for changes at a time.
-  var opened;
+  // The list of spends, newest first, under their days. Each day opens and closes, and starts
+  // closed unless it is today. Only one spend is open for changes at a time.
+  var opened, openDays = {}, dayTotals = {};
+  function dayOf(s) {
+    var date = new Date(s.t * 1000);
+    return s.t ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()] + ' ' + dayName(date) : 'No date';
+  }
+  openDays[dayOf({ t: Date.now() / 1000 })] = true;
   function drawSpends() {
     var box = el('spends'), day = '';
     box.textContent = '';
+    dayTotals = {};
+    if (opened) openDays[dayOf(opened)] = true;
     history.sort(function (a, b) { return (b.t || 0) - (a.t || 0) || b.id - a.id; });
     history.forEach(function (s) {
       if (s.old.t < data.month) return;
-      var date = new Date(s.t * 1000);
-      var name = s.t ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()] + ' ' + dayName(date) : 'No date';
-      if (name !== day) box.appendChild(make('h3', '', name));
-      day = name;
+      if (dayOf(s) !== day) box.appendChild(dayLine(day = dayOf(s)));
+      if (!openDays[day]) return;
       s.line = make('button', 'spend');
       s.line.onclick = function () {
         if (s.gone) s.gone = false;
         else opened = opened === s ? null : s;
+        openDays[dayOf(s)] = true;  // its date may have changed
         drawSpends();
         update();
         s.line.scrollIntoView({ block: 'nearest' });
@@ -269,6 +276,27 @@ function pageScript(data) {
       if (opened === s) box.appendChild(editor(s));
     });
     if (!box.firstChild) box.appendChild(make('p', 'soft', 'You have no spends in the last month.'));
+    drawTotals();
+  }
+  function dayLine(day) {
+    var line = make('button', 'day' + (openDays[day] ? ' open' : ''));
+    line.setAttribute('aria-expanded', !!openDays[day]);
+    line.onclick = function () {
+      if (opened && dayOf(opened) === day) opened = null;
+      openDays[day] = !openDays[day];
+      drawSpends();
+    };
+    dayTotals[day] = make('span', 'spent');
+    [make('span', 'arrow', '\u203a'), make('span', 'about', day), dayTotals[day]]
+      .forEach(function (part) { line.appendChild(part); });
+    return line;
+  }
+  function drawTotals() {
+    Object.keys(dayTotals).forEach(function (day) {
+      dayTotals[day].textContent = pounds(history.reduce(function (sum, s) {
+        return sum + (!s.gone && s.old.t >= data.month && dayOf(s) === day ? share(s) : 0);
+      }, 0));
+    });
   }
   function drawLine(s) {
     var place = rows().indexOf(catRow(s));
@@ -293,6 +321,7 @@ function pageScript(data) {
       input.oninput = input.onchange = function () {
         changed(input.value);
         drawLine(s);
+        drawTotals();
         update();
       };
       label.appendChild(input);
@@ -563,9 +592,10 @@ function make() {
     '#save:disabled{background:var(--button);border-color:var(--line);color:var(--soft)}' +
     '#sure{border:2px solid var(--bad);border-radius:6px;padding:12px}' +
     '#delete,.bad{color:var(--bad);border-color:var(--bad);background:none}' +
-    'h3{margin:20px 0 0;font-size:14px;color:var(--soft)}' +
-    '.spend{display:flex;align-items:center;width:100%;min-height:52px;margin:0;padding:8px 0;border:0;' +
+    '.day,.spend{display:flex;align-items:center;width:100%;min-height:52px;margin:0;padding:8px 0;border:0;' +
     'border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}' +
+    '.day{font-weight:bold}.arrow{width:32px;text-align:center;font-size:26px;line-height:1;color:var(--soft)}' +
+    '.day.open .arrow{transform:rotate(90deg)}' +
     '.about{flex:1;min-width:0;padding-left:6px}.about *{display:block;overflow:hidden;' +
     'white-space:nowrap;text-overflow:ellipsis}.about small{color:var(--soft);font-size:14px}' +
     '.gone .about span,.gone .spent{text-decoration:line-through;color:var(--soft)}' +
@@ -615,7 +645,7 @@ function make() {
     '</section>' +
 
     '<section id="partSpends" hidden><h2>The last month</h2>' +
-    '<p class="soft">Tap a spend to change or delete it. The amounts are your share.</p>' +
+    '<p class="soft">Tap a day to open it, then a spend to change or delete it. The amounts are your share.</p>' +
     '<div id="spends"></div></section>' +
 
     '<section id="partDisplay" hidden>' +
