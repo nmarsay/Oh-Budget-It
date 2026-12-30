@@ -271,10 +271,10 @@ function pageScript(data) {
   }
   function recurringProblem(r) {
     if (r.gone || unused(r)) return '';
-    if (!r.what.trim()) return 'Fill in What for the recurring spend.';
+    if (!r.where.trim()) return 'Fill in Where for the recurring spend.';
     if (costProblem(r)) return costProblem(r);
-    if (!catName(r)) return 'Choose a category for "' + r.what.trim() + '".';
-    if (!r.next) return 'Choose the next date for "' + r.what.trim() + '".';
+    if (!catName(r)) return 'Choose a category for "' + r.where.trim() + '".';
+    if (!r.next) return 'Choose the next date for "' + r.where.trim() + '".';
     return restarted(r) && r.next < forInput(new Date()) ? 'The next date can\'t be before today.' : '';
   }
 
@@ -345,8 +345,8 @@ function pageScript(data) {
     var place = rows().indexOf(catRow(s));
     var dot = make('span', 'dot'), about = make('span', 'about');
     dot.style.background = '#' + (data.colours[place] || '555555');
-    about.appendChild(make('span', '', s.every ? s.what || 'New recurring spend' : catName(s)));
-    var details = s.every ? [catName(s), s.where] : [s.where, s.what];
+    about.appendChild(make('span', '', s.every ? s.where || 'New recurring spend' : catName(s)));
+    var details = s.every ? [catName(s), s.what] : [s.where, s.what];
     if (s.n > 1) details.push(data.splits[s.n - 1] + ', ' + pounds(cost(s)) + ' in all');
     if (s.every) {
       var next = s.next.split('-');
@@ -391,7 +391,7 @@ function pageScript(data) {
       field(name, make('input'), s[part], 'wide', function (value) { s[part] = value; }).maxLength = 63;
     }
 
-    if (s.every) words('What', 'what');
+    if (s.every) words('Where', 'where');
     field('Cost', make('input'), s.cost, '', function (value) { s.cost = value; })
       .setAttribute('inputmode', 'decimal');
     field('Split', menu(data.splits), s.n - 1, '', function (value) { s.n = Number(value) + 1; });
@@ -424,8 +424,8 @@ function pageScript(data) {
           old.getSeconds()) / 1000) : 0;
       });
     }
-    words('Where', 'where');
-    if (!s.every) words('What', 'what');
+    if (!s.every) words('Where', 'where');
+    words('What', 'what');
 
     var done = make('button', '', 'Done'), remove = make('button', 'bad', 'Delete');
     done.onclick = function () { s.line.click(); };
