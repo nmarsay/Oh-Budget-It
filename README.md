@@ -92,6 +92,10 @@ The settings page shows every spend in the layout that BudgetingApp exports, old
 
 `Cost` is the full price and `Expense` is your share. `Where` and `What` are `NA` for spends that have no answer. BudgetingApp itself only uses the types Personal and Joint. The layout is the same whatever is turned on in the settings.
 
+**Copy CSV** copies it. **Save as a file** asks for a folder on the phone and saves it there, with the date and time in its name, so an older file is never replaced. The folder is remembered, and **Choose another folder** changes it. Android doesn't let apps have the whole Download folder, so use Documents or make a folder inside Download.
+
+Saving needs version 2 or later of the Pebble phone app, because it uses a plugin: `plugin.js`, which writes the file. The `plugin` and `usesPermissions` parts of `package.json` set it up. The app only gets access to the folder you pick. It is in the app's list of permissions, where you can take it back.
+
 ## The ring
 
 The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. The highlight bar in the menu with Undo last is the same colour. The most you can enter is 9,999.99. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`. On black and white watches the ring is black on white, whatever the amount.
