@@ -1,4 +1,5 @@
 #include "graph_screen.h"
+#include "currency.h"
 #include "budget.h"
 #include "menus.h"
 #include "ring.h"
@@ -195,15 +196,15 @@ static void draw_key(GContext *ctx, GRect bounds, const int slices[], int count)
   for (int i = s_place; i < count && shown < KEY_ROWS; i++) {
     rows[shown++] = (KeyRow){slice_name(order[i]), slice_color(order[i])};
   }
-  char heading[32];
-  int spent = s_budget.lines[0].spent;
-  snprintf(heading, sizeof(heading), "£%d.%02d spent", spent / 100, abs(spent % 100));
+  char heading[32], cost[MONEY_SIZE];
+  money_write(cost, s_budget.lines[0].spent);
+  snprintf(heading, sizeof(heading), "%s spent", cost);
   text_draw_key(ctx, grect_center_point(&bounds), ring_inner_radius(bounds), heading, rows, shown,
                 s_place > 0, s_place + shown < count);
 }
 
 static void draw_text(GContext *ctx, GRect bounds, int number) {
-  char first[32], second[32];
+  char first[32], second[32], cost[MONEY_SIZE];
   const char *lines[4] = {number ? cats_name(number - 1) : "Total", first, second};
   int count = 3;
   const BudgetLine *line = &s_budget.lines[number];
@@ -217,7 +218,8 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
   if (picked >= 0) {
     lines[0] = slice_name(picked);
     spent = slice_spent(picked);
-    snprintf(first, sizeof(first), "£%d.%02d spent", spent / 100, spent % 100);
+    money_write(cost, spent);
+    snprintf(first, sizeof(first), "%s spent", cost);
     if (picked == cats_count()) count = 2;  // these categories are gone, and their targets with them
     else if (!has_target(picked + 1)) strcpy(second, "No target");
     else snprintf(second, sizeof(second), "%d%% of target",
@@ -226,23 +228,26 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
     strcpy(first, "No totals yet");
     strcpy(second, "Open by phone");
   } else if (is_donut(number) && s_total == TOTAL_SPENDING_DONUT) {
-    snprintf(first, sizeof(first), "£%d.%02d spent", spent / 100, abs(spent % 100));
+    money_write(cost, spent);
+    snprintf(first, sizeof(first), "%s spent", cost);
     count = 2;
   } else if (!has_target(number)) {
-    snprintf(first, sizeof(first), "£%d.%02d spent", spent / 100, abs(spent % 100));
+    money_write(cost, spent);
+    snprintf(first, sizeof(first), "%s spent", cost);
     strcpy(second, "No target");
   } else if (spent > target) {
     // It reads as one sentence, starting with the name
-    int over = spent - target;
-    snprintf(first, sizeof(first), "is £%d.%02d over", over / 100, over % 100);
-    snprintf(second, sizeof(second), "£%d.%02d", target / 100, target % 100);
+    money_write(cost, spent - target);
+    snprintf(first, sizeof(first), "is %s over", cost);
+    money_write(second, target);
     lines[2] = "the budget of";
     lines[3] = second;
     count = 4;
   } else {
-    int left = target - spent;
-    snprintf(first, sizeof(first), "£%d.%02d left", left / 100, left % 100);
-    snprintf(second, sizeof(second), "of £%d.%02d", target / 100, target % 100);
+    money_write(cost, target - spent);
+    snprintf(first, sizeof(first), "%s left", cost);
+    money_write(cost, target);
+    snprintf(second, sizeof(second), "of %s", cost);
   }
   text_draw_lines(ctx, grect_center_point(&bounds), ring_inner_radius(bounds), text_color(number),
                   lines, count);

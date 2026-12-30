@@ -3,6 +3,8 @@
 // where and what. One that was moved to another date also has an id: the time it had at first,
 // which is how the watch knows it. auto marks the ones added by recurring.js.
 
+var currency = require('./currency');
+
 var KEY = 'spends';
 
 // The Type column in the CSV: how many ways a spend is split, counting from one. The first
@@ -23,15 +25,14 @@ function cell(text) { return (text || '').replace(/;/g, ','); }
 
 // Your share in pence, to the nearest penny. Spends saved before version 1.5.0 have no split.
 function share(spend) { return Math.round(spend.p / (spend.n || 1)); }
-function pounds(pence) { return (pence / 100).toFixed(2); }
 
 // The same layout as BudgetingApp's own export: semicolons, no quotes, oldest first
 function makeCsv(spends) {
   var rows = spends.slice().sort(function (a, b) { return a.t - b.t; }).map(function (s) {
     var d = new Date(s.t * 1000);
     var date = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
-    return [cell(s.where) || 'NA', cell(s.what) || 'NA', date, cell(s.c), SPLITS[(s.n || 1) - 1], pounds(s.p),
-      pounds(share(s))].join(';');
+    return [cell(s.where) || 'NA', cell(s.what) || 'NA', date, cell(s.c), SPLITS[(s.n || 1) - 1], currency.plain(s.p),
+      currency.plain(share(s))].join(';');
   });
   return ['Where;What;Date;Category;Type;Cost;Expense'].concat(rows).join('\n');
 }
@@ -95,4 +96,4 @@ function latest() {
 }
 
 module.exports = { SPLITS: SPLITS, load: load, save: save, id: id, add: add, remove: remove, edit: edit,
-  latest: latest, share: share, monthsAgo: monthsAgo, stats: stats, pounds: pounds, makeCsv: makeCsv };
+  latest: latest, share: share, monthsAgo: monthsAgo, stats: stats, makeCsv: makeCsv };

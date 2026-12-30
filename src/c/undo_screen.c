@@ -1,4 +1,5 @@
 #include "undo_screen.h"
+#include "currency.h"
 #include "done_screen.h"
 #include "screens.h"
 #include "spends.h"
@@ -10,8 +11,9 @@ static bool s_shown;  // whether the screen shows a spend, rather than that ther
 
 // Three lines about a spend, such as "Remove?", its full cost and its category
 static void describe(char *text, int size, const char *heading, const Spend *s) {
-  int pence = s->pence;
-  snprintf(text, size, "%s\n£%d.%02d\n%s", heading, pence / 100, pence % 100, s->cat);
+  char cost[MONEY_SIZE];
+  money_write(cost, s->pence);
+  snprintf(text, size, "%s\n%s\n%s", heading, cost, s->cat);
 }
 
 static void undo_last(ClickRecognizerRef r, void *c) {

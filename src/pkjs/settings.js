@@ -1,5 +1,6 @@
 // The settings, which are kept on the phone. The watch has a copy of the ones it needs.
 
+var currency = require('./currency');
 var recurring = require('./recurring');
 var spends = require('./spends');
 
@@ -85,7 +86,9 @@ function readCats(rows) {
   var list = [], seen = {}, problem = '';
   rows.forEach(function (row) {
     var name = String(row.name || '').replace(/\s+/g, ' ').trim();
-    var target = String(row.target === undefined ? '' : row.target).replace(/[£,\s]/g, '');
+    // Many countries write 49,50 for 49.50
+    var target = String(row.target === undefined ? '' : row.target).trim().replace(/,(\d\d?)$/, '.$1')
+      .replace(/[£€$¥₹₩,\s]/g, '');
     if (!name && !row.was && !target) return;  // a new row that wasn't used
     var key = '_' + name.toLowerCase();
     if (!name) problem = problem || 'Give every category a name, or remove it.';
@@ -115,6 +118,7 @@ function clearedAt() { return loadTime(CLEARED_KEY); }
 function forWatch() {
   return {
     Categories: loadCats().join(','),
+    Currency: currency.forWatch(),
     Splitting: isOn(SPLIT_KEY) ? 1 : 0,
     AskWhere: isOn(WHERE_KEY) ? 1 : 0,
     AskWhat: isOn(WHAT_KEY) ? 1 : 0,
@@ -129,7 +133,7 @@ function saveCats(list) {
   var names = [], targets = {}, renamed = {};
   list.forEach(function (cat) {
     names.push(cat.name);
-    if (cat.target) targets[cat.name] = Math.round(parseFloat(cat.target) * 100);
+    if (cat.target) targets[cat.name] = Math.round(parseFloat(cat.target) * currency.units());
     if (cat.was && cat.was !== cat.name) renamed['_' + cat.was] = cat.name;
   });
   localStorage.setItem(CATS_KEY, JSON.stringify(names));
@@ -159,6 +163,8 @@ function apply(result) {
     spends.edit(result.spends);
     saveTime(EDITED_KEY);
   }
+  // After the targets, which were typed in the old currency
+  if (result.currency) currency.save(result.currency);
   localStorage.setItem(SORT_KEY, String(result.sort || 'own'));
   localStorage.setItem(PAY_KEY, JSON.stringify(checkPay(result.pay)));
   localStorage.setItem(GRAPH_KEY, String(Number(result.graph) || 0));

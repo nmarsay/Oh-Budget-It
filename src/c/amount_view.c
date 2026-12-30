@@ -1,6 +1,7 @@
 // The animations are modelled on Timer+ by Eric Phillips
 // (https://github.com/YclepticStudios/pebble-timer-plus).
 #include "amount_view.h"
+#include "currency.h"
 #include "ring.h"
 #include "tween.h"
 
@@ -124,8 +125,8 @@ static int ring_for(int amount, int *angle) {
 }
 
 void amount_view_set(int pounds, int pence, bool editing_pence) {
-  snprintf(s_text[POUNDS], sizeof(s_text[POUNDS]), "£%d", pounds);
-  snprintf(s_text[DOT], sizeof(s_text[DOT]), ".");
+  snprintf(s_text[POUNDS], sizeof(s_text[POUNDS]), "%s%d", currency_text(CURRENCY_SYMBOL), pounds);
+  snprintf(s_text[DOT], sizeof(s_text[DOT]), "%s", currency_is_whole() ? "" : ".");
   snprintf(s_text[PENCE], sizeof(s_text[PENCE]), "%02d", pence);
   s_active = editing_pence ? PENCE : POUNDS;
 
