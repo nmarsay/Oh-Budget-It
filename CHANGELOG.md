@@ -5,6 +5,7 @@
 - A new Spends tab in the settings lists your spends from the last month, under days that open and close. Tap one to change its cost, split, category, date, where or what, or to delete it.
 - Recurring spends, in the same tab, are added for you when they are due: weekly, every 2 or 4 weeks, monthly, every 3 months or yearly.
 - Save the CSV as a file, in a folder you choose on the phone. It is in the settings under Export, and needs version 2 of the Pebble phone app.
+- Choose from 20 currencies in the settings, under Input. Amounts aren't converted. Yen, won and rupees are in whole numbers, up to 999,999.
 
 ## 2.8.0
 

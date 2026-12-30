@@ -1,5 +1,6 @@
 #include "amount_screen.h"
 #include "amount_view.h"
+#include "currency.h"
 #include "graph_screen.h"
 #include "menus.h"
 #include "new_spend.h"
@@ -16,9 +17,11 @@ static int s_pounds, s_pence;
 static bool s_editing_pence;
 
 static void show_amount(void) {
+  static char s_select[24];
   amount_view_set(s_pounds, s_pence, s_editing_pence);
-  text_layer_set_text(s_title, s_editing_pence ? "Pence" : "Pounds");
-  text_layer_set_text(s_hint, !s_editing_pence ? "Select: pence"
+  text_layer_set_text(s_title, currency_text(s_editing_pence ? CURRENCY_MINOR : CURRENCY_MAJOR));
+  snprintf(s_select, sizeof(s_select), "Select: %s", currency_text(CURRENCY_MINOR_LOWER));
+  text_layer_set_text(s_hint, !s_editing_pence ? s_select
                               : s_pounds || s_pence ? "Select: category" : "Select: graphs");
 }
 
@@ -93,6 +96,8 @@ static void load(Window *w) {
   s_hint = text_label(root, mid + hint_y, 1, fit_plain(g_sizes->hint, "Select: category", hint_space));
   show_amount();
 }
+
+void amount_screen_refresh(void) { show_amount(); }
 
 void amount_screen_open(void) {
   s_window = screen_create((WindowHandlers){.load = load});

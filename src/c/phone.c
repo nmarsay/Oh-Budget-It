@@ -1,5 +1,7 @@
 #include "phone.h"
+#include "amount_screen.h"
 #include "budget.h"
+#include "currency.h"
 #include "done_screen.h"
 #include "graph_screen.h"
 #include "menus.h"
@@ -49,6 +51,10 @@ static void received(DictionaryIterator *it, void *ctx) {
   receive_setting(it, MESSAGE_KEY_AskWhere, KEY_ASK_WHERE);
   receive_setting(it, MESSAGE_KEY_AskWhat, KEY_ASK_WHAT);
   receive_setting(it, MESSAGE_KEY_SkipNoTarget, KEY_SKIP_NO_TARGET);
+  Tuple *currency = dict_find(it, MESSAGE_KEY_Currency);
+  if (currency && currency->type == TUPLE_CSTRING && currency_set(currency->value->cstring)) {
+    amount_screen_refresh();
+  }
   Tuple *total = dict_find(it, MESSAGE_KEY_TotalGraph);
   if (total) total_graph_set(total->value->int32);
   // When the history was last deleted on the phone
@@ -75,5 +81,5 @@ void phone_open(void) {
   app_message_register_outbox_sent(sent);
   app_message_register_outbox_failed(failed);
   // Room for the longest list of categories with the budget and settings, and the longest spend
-  app_message_open(MAX_CATS * NAME_SIZE + sizeof(Budget) + 200, 256);
+  app_message_open(MAX_CATS * NAME_SIZE + sizeof(Budget) + 260, 256);
 }

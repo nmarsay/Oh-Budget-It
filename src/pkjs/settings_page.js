@@ -1,5 +1,6 @@
 // The settings page. It is one long address with the whole page in it, so it needs no website.
 
+var currency = require('./currency');
 var recurring = require('./recurring');
 var spends = require('./spends');
 var settings = require('./settings');
@@ -18,7 +19,12 @@ function pageScript(data) {
     if (text) e.textContent = text;
     return e;
   }
-  function pounds(pence) { return '£' + (pence / 100).toFixed(2); }
+  // Amounts, in the currency from before any change to it on this page
+  function plain(amount) { return data.money.whole ? String(amount) : (amount / 100).toFixed(2); }
+  function pounds(amount) { return data.money.symbol + plain(amount); }
+  // Many countries write 4,50 for 4.50
+  function tidy(text) { return text.trim().replace(/,(\d\d?)$/, '.$1').replace(/[£€$¥₹₩,\s]/g, ''); }
+  function amount(text) { return Math.round(parseFloat(tidy(text)) * (data.money.whole ? 1 : 100)); }
   function finish(result) {
     // The emulator gives an address to go back to; the phone app watches for pebblejs://close
     var back = location.href.match(/[?&]return_to=([^&#]*)/);
@@ -99,7 +105,7 @@ function pageScript(data) {
   // Sorting. It happens once, when it is chosen; the menu goes back to My own order when the list
   // is no longer in the order it says.
   var sorted = data.sort;
-  function target(row) { return Math.round(parseFloat(row.target.value.replace(/[£,\s]/g, '')) * 100); }
+  function target(row) { return amount(row.target.value); }
   function compare(a, b) {
     if (sorted === 'name') {
       var first = a.name.value.trim(), second = b.name.value.trim();
@@ -212,13 +218,12 @@ function pageScript(data) {
   // there when a different category has been picked.
   var history = data.spends.map(function (s) {
     var old = { t: s[1], p: s[2], n: s[3], c: s[4], where: s[5], what: s[6] };
-    return { id: s[0], auto: s[7], old: old, t: old.t, cost: (old.p / 100).toFixed(2), n: old.n,
+    return { id: s[0], auto: s[7], old: old, t: old.t, cost: plain(old.p), n: old.n,
       where: old.where, what: old.what };
   });
   // In pence, or 0 if it isn't an amount
   function cost(s) {
-    var text = s.cost.replace(/[£,\s]/g, '');
-    return /^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(text) ? Math.round(parseFloat(text) * 100) : 0;
+    return /^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(tidy(s.cost)) ? amount(s.cost) : 0;
   }
   function share(s) { return Math.round(cost(s) / s.n); }
   function nameOf(row) { return row.name.value.replace(/\s+/g, ' ').trim(); }
@@ -239,7 +244,7 @@ function pageScript(data) {
   }
   function costProblem(s) {
     if (!cost(s)) return 'The cost should be an amount, like 12 or 4.50.';
-    return cost(s) > 999999 ? 'The most a spend can be is £9,999.99.' : '';
+    return cost(s) > 999999 ? 'The most a spend can be is ' + pounds(999999) + '.' : '';
   }
   function spendProblem(s) {
     if (s.gone || !change(s)) return '';
@@ -258,7 +263,7 @@ function pageScript(data) {
   function recurringSpend(r) {
     var next = r.date ? forInput(nextDue(r)) : '';
     return { old: { c: r.c, date: r.date, count: r.count, every: r.every, next: next },
-      cost: r.p ? (r.p / 100).toFixed(2) : '', n: r.n, where: r.where, what: r.what, every: r.every, next: next };
+      cost: r.p ? plain(r.p) : '', n: r.n, where: r.where, what: r.what, every: r.every, next: next };
   }
   var recurring = data.recurring.map(recurringSpend);
   function restarted(r) { return r.next !== r.old.next || r.every !== r.old.every; }
@@ -446,9 +451,14 @@ function pageScript(data) {
   function settingsNow() {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
-    }), sort: el('sort').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
+    }), sort: el('sort').value, currency: el('currency').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
       split: el('split').checked, where: el('where').checked, what: el('what').checked,
       spends: history.map(change).filter(Boolean), recurring: recurringNow() };
+  }
+  function showCurrency() {
+    var now = data.currencies[el('currency').selectedIndex], small = now.whole ? '1234' : '12.34';
+    el('currencyNote').textContent = now.code === data.money.code ? '' :
+      'Amounts aren\'t converted. When you save, ' + pounds(1234) + ' becomes ' + now.symbol + small + '.';
   }
   // Only the progress ring has a graph for each category
   function showSkip() { el('skip').parentNode.hidden = data.donuts && el('graph').value !== '0'; }
@@ -506,6 +516,13 @@ function pageScript(data) {
   }
 
   el('graph').value = data.graph;
+  data.currencies.forEach(function (c) {
+    var option = make('option', '', c.name + ' (' + c.symbol.trim() + ')');
+    option.value = c.code;
+    el('currency').appendChild(option);
+  });
+  el('currency').value = data.money.code;
+  el('currency').onchange = function () { showCurrency(); showSave(); };
   el('pay').value = data.pay.type;
   for (var i = 1; i <= 31; i++) {
     var ending = i > 10 && i < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][i % 10] || 'th';
@@ -645,6 +662,8 @@ function make() {
   var list = spends.load(), targets = settings.loadTargets();
   var total = list.reduce(function (sum, s) { return sum + spends.share(s); }, 0);
   var data = {
+    money: currency.load(),
+    currencies: currency.LIST,
     pay: settings.loadPay(),
     graph: settings.loadTotalGraph(),
     donuts: watchHasColour(),
@@ -652,7 +671,7 @@ function make() {
     cats: settings.loadCats().map(function (name) {
       var target = targets[name];
       return { name: name, was: name,
-        target: target === undefined ? '' : spends.pounds(target).replace('.00', '') };
+        target: target === undefined ? '' : currency.plain(target).replace('.00', '') };
     }),
     colours: settings.COLOURS,
     sort: settings.loadSort(),
@@ -693,7 +712,7 @@ function make() {
     '.row input{width:100%;padding:8px 5px;pointer-events:none;-webkit-user-select:text;user-select:text}' +
     '.row input:focus{pointer-events:auto}.target input{text-align:right}' +
     '.grip,.remove{width:28px}.space{width:34px}.name{flex:1 1 0;min-width:0}' +
-    '.target{width:56px;margin-left:4px;text-align:right}.spent{width:72px;text-align:right;font-size:15px}' +
+    '.target{width:56px;margin-left:4px;text-align:right}.spent{width:' + (data.money.symbol.length > 1 ? 92 : 72) + 'px;text-align:right;font-size:15px}' +
     '.head,.head .spent{font-size:14px;color:var(--soft)}#totals{border-top:2px solid var(--line);font-weight:bold}' +
     '#totals .target{width:80px}.over{color:var(--bad);font-weight:bold}' +
     '.grip{text-align:center;font-size:22px;color:var(--soft);cursor:grab;touch-action:none}' +
@@ -761,6 +780,8 @@ function make() {
     'to Ten ways. When it is off, new spends are Personal.</p>' +
     '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
     'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p></details>' +
+    '<h2>Currency</h2><select id="currency" aria-label="Currency" style="max-width:100%"></select>' +
+    '<p id="currencyNote" class="soft" role="status"></p>' +
     '</section>' +
 
     '<section id="partSpends" hidden><h2>The last month</h2>' +
@@ -800,7 +821,7 @@ function make() {
     '</section>' +
 
     '<section id="partExport" hidden>' +
-    '<h2>All your spends</h2><p class="soft">Total since you started: £' + spends.pounds(total) + '</p>' +
+    '<h2>All your spends</h2><p class="soft">Total since you started: ' + currency.load().symbol + currency.plain(total) + '</p>' +
     '<button id="saveFile">Save as a file</button><button id="otherFolder" hidden>Choose another folder</button>' +
     '<p id="fileResult" class="soft" role="status"></p>' +
     '<button id="copy">Copy CSV</button><details id="csvBox"><summary>Show the CSV</summary>' +

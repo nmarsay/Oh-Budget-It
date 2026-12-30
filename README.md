@@ -4,7 +4,7 @@ A manual budgeting app for Pebble watches, designed on the Round 2. Record an am
 
 ## Using it
 
-1. Set the pounds with Up/Down, then press Select.
+1. Set the pounds, or whatever your currency is, with Up/Down, then press Select.
 2. Set the pence, then press Select.
 3. Pick a category. The list opens at the bottom, so keep pressing Up to move through it. The spend is saved and sent to the phone.
 
@@ -21,6 +21,14 @@ To correct a spend from the last month, choose Spends in the settings, open its 
 For spends that repeat, such as rent, use **Add recurring spend** below that list. Each needs a Where, a cost, a category, how often it repeats and its next date, and can be split. The phone adds it, dated the day it was due, the first time you open the app on the watch with the phone connected after that, and catches up on any it missed. One on the 31st uses the last day of shorter months. Changing or deleting a recurring spend leaves the ones it has already added. Undo last only covers spends from the watch, so delete an added one in the Spends tab.
 
 To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets, the pay day and recurring spends stay.
+
+## Currency
+
+Choose one of 20 currencies in the settings, under Input. It starts as pounds. Changing it doesn't convert anything: £12.34 becomes $12.34. The CSV has no symbols, so it looks the same in any currency.
+
+Indian rupees, Japanese yen and South Korean won have no pence in everyday use. For these the first number you set on the watch is the hundreds, then the last two digits, and the most is 999,999. Changing between one of these and the others moves the point: £12.34 becomes ¥1234.
+
+To add a currency, add it to `LIST` in `src/pkjs/currency.js`.
 
 ## Pay day
 
@@ -98,7 +106,7 @@ Saving needs version 2 or later of the Pebble phone app, because it uses a plugi
 
 ## The ring
 
-The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. The highlight bar in the menu with Undo last is the same colour. The most you can enter is 9,999.99. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`. On black and white watches the ring is black on white, whatever the amount.
+The ring fills as the amount goes up, then empties and changes colour at 1, 10, 100 and 1,000 pounds: blue, green, amber, red, black. The highlight bar in the menu with Undo last is the same colour. The most you can enter is 9,999.99. For currencies in whole numbers it changes at 100, 1,000, 10,000 and 100,000. To change the steps or colours, edit the `BANDS` list at the top of `src/c/amount_view.c`. On black and white watches the ring is black on white, whatever the amount.
 
 ## Other watches
 
@@ -131,12 +139,13 @@ The watch's code is in `src/c`:
 | `done_screen.c` | The last screen, which says what happened |
 | `new_spend.c` | The spend being entered, and saving it |
 | `spends.c` | Spends stored on the watch: the queue for the phone, and the history for undo |
+| `currency.c` | The currency, and writing amounts in it |
 | `settings.c` | The watch's copy of the settings |
 | `storage_keys.h` | Where each thing is stored on the watch |
 | `phone.c` | Messages to and from the phone |
 | `list.c`, `text.c`, `ring.c`, `tween.c`, `screens.c` | Shared by the screens: lists, fitting text, drawing rings, movement, and closing screens |
 
-The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `recurring.js` (spends that repeat), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
+The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `recurring.js` (spends that repeat), `currency.js` (the currencies), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
 
 ## Building
 

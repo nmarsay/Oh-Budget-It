@@ -1,4 +1,5 @@
 #include "new_spend.h"
+#include "currency.h"
 #include "done_screen.h"
 
 QueuedSpend g_new_spend;
@@ -11,9 +12,9 @@ void new_spend_save(void) {
     return;
   }
   history_add(s);
-  int share = spend_share(s);
-  char text[DONE_TEXT_SIZE];
-  snprintf(text, sizeof(text), "%s\n£%d.%02d\n%s", s->split > 1 ? "Your share" : "Saved",
-           share / 100, share % 100, s->cat);
+  char text[DONE_TEXT_SIZE], cost[MONEY_SIZE];
+  money_write(cost, spend_share(s));
+  snprintf(text, sizeof(text), "%s\n%s\n%s", s->split > 1 ? "Your share" : "Saved",
+           cost, s->cat);
   done_screen_open(true, text);
 }
