@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A new Spends tab in the settings lists your spends from the last month. Tap one to change its cost, split, category, date, where or what, or to delete it.
+
 ## 2.8.0
 
 - The graph of the total can be a donut, with a slice for each category. The whole ring is either your budget or what you have spent. Up and Down go round the slices of your budget, or scroll the names of what you have spent on. Choose it in the settings, under Display. Black and white watches don't have the donuts.

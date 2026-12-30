@@ -12,6 +12,7 @@ var PAY_KEY = 'payDay';
 var GRAPH_KEY = 'totalGraph';   // how the watch draws the total: a number from TotalGraph in src/c/settings.h
 var SKIP_KEY = 'skipNoTarget';  // whether the watch leaves out the graphs of categories with no target
 var CLEARED_KEY = 'cleared';   // when the history was last deleted, in seconds
+var EDITED_KEY = 'edited';     // when the settings page last changed a spend, in seconds
 
 // The same list is in src/c/settings.c, for a watch that hasn't heard from the phone yet
 var DEFAULT_CATS = ['Groceries', 'Eating out', 'Transport', 'Leisure', 'Shopping', 'Holidays',
@@ -105,7 +106,9 @@ function readCats(rows) {
 
 function isOn(key) { return localStorage.getItem(key) === '1'; }
 function turn(key, on) { localStorage.setItem(key, on ? '1' : '0'); }
-function clearedAt() { return Number(localStorage.getItem(CLEARED_KEY)) || 0; }
+function saveTime(key) { localStorage.setItem(key, String(Math.floor(Date.now() / 1000))); }
+function loadTime(key) { return Number(localStorage.getItem(key)) || 0; }
+function clearedAt() { return loadTime(CLEARED_KEY); }
 
 // The settings, as a message for the watch
 function forWatch() {
@@ -116,7 +119,8 @@ function forWatch() {
     AskWhat: isOn(WHAT_KEY) ? 1 : 0,
     TotalGraph: loadTotalGraph(),
     SkipNoTarget: isOn(SKIP_KEY) ? 1 : 0,
-    Cleared: clearedAt()
+    // The watch forgets the spends it could undo from before this, as they may be out of date
+    Cleared: Math.max(clearedAt(), loadTime(EDITED_KEY))
   };
 }
 
@@ -140,7 +144,7 @@ function saveCats(list) {
 // Takes what the settings page sent back. Returns true if it was any use.
 function apply(result) {
   if (result.clear) {
-    localStorage.setItem(CLEARED_KEY, String(Math.floor(Date.now() / 1000)));
+    saveTime(CLEARED_KEY);
     spends.save([]);
     return true;
   }
@@ -148,6 +152,11 @@ function apply(result) {
   var cats = readCats(result.cats);
   if (cats.problem) return false;
   saveCats(cats.list);
+  // After the categories, as these have the new names
+  if (result.spends && result.spends.length) {
+    spends.edit(result.spends);
+    saveTime(EDITED_KEY);
+  }
   localStorage.setItem(SORT_KEY, String(result.sort || 'own'));
   localStorage.setItem(PAY_KEY, JSON.stringify(checkPay(result.pay)));
   localStorage.setItem(GRAPH_KEY, String(Number(result.graph) || 0));

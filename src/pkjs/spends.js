@@ -1,6 +1,7 @@
 // The full list of spends, which is kept on the phone, and the CSV made from it.
 // Each has t (when, in seconds), p (pence), c (category), n (how many ways it is split),
-// where and what.
+// where and what. One that was moved to another date also has an id: the time it had at first,
+// which is how the watch knows it.
 
 var KEY = 'spends';
 
@@ -35,25 +36,46 @@ function makeCsv(spends) {
   return ['Where;What;Date;Category;Type;Cost;Expense'].concat(rows).join('\n');
 }
 
+function id(spend) { return spend.id || spend.t; }
+
 // Adds a spend from the watch, which sends it again if it didn't hear that it arrived
 function add(message) {
   var list = load();
-  if (list.some(function (s) { return s.t === message.Time; })) return;
+  if (list.some(function (s) { return id(s) === message.Time; })) return;
   list.push({ t: message.Time, p: message.Amount, c: message.Category, n: message.Split || 1,
     where: tidy(message.Where), what: tidy(message.What) });
   save(list);
 }
-function remove(time) { save(load().filter(function (s) { return s.t !== time; })); }
+function remove(time) { save(load().filter(function (s) { return id(s) !== time; })); }
+// Makes the changes from the settings page. Each has the id of a spend, then gone if it was
+// deleted, or just the parts that are different.
+function edit(changes) {
+  var found = {};
+  changes.forEach(function (change) { found[change.id] = change; });
+  save(load().filter(function (s) {
+    return !(found[id(s)] || {}).gone;
+  }).map(function (s) {
+    var change = found[id(s)] || {};
+    if (change.t) s.id = id(s);
+    ['t', 'p', 'c', 'n', 'where', 'what'].forEach(function (part) {
+      if (change[part] !== undefined) s[part] = change[part];
+    });
+    return s;
+  }));
+}
+
+// The same day some months ago, in seconds
+function monthsAgo(months) {
+  var now = new Date();
+  // Some months are too short to have the same day
+  var last = new Date(now.getFullYear(), now.getMonth() - months + 1, 0);
+  last.setDate(Math.min(now.getDate(), last.getDate()));
+  return last.getTime() / 1000;
+}
 // For each category: what was spent in the last month, and how many spends there were in the last
 // month, 3 months and year. They count back from today, not from a pay day.
 function stats(list) {
-  var now = new Date(), found = {};
-  function monthsAgo(months) {
-    // Some months are too short to have the same day
-    var last = new Date(now.getFullYear(), now.getMonth() - months + 1, 0);
-    last.setDate(Math.min(now.getDate(), last.getDate()));
-    return last.getTime() / 1000;
-  }
+  var found = {};
   var month = monthsAgo(1), quarter = monthsAgo(3), year = monthsAgo(12);
   list.forEach(function (s) {
     var cat = found['_' + s.c] = found['_' + s.c] || { spent: 0, month: 0, quarter: 0, year: 0 };
@@ -66,7 +88,8 @@ function stats(list) {
   });
   return found;
 }
-function latest() { return load().sort(function (a, b) { return a.t - b.t; }).pop(); }
+// The last one to be added, whatever its date
+function latest() { return load().sort(function (a, b) { return id(a) - id(b); }).pop(); }
 
-module.exports = { load: load, save: save, add: add, remove: remove, latest: latest, share: share,
-  stats: stats, pounds: pounds, makeCsv: makeCsv };
+module.exports = { SPLITS: SPLITS, load: load, save: save, id: id, add: add, remove: remove, edit: edit,
+  latest: latest, share: share, monthsAgo: monthsAgo, stats: stats, pounds: pounds, makeCsv: makeCsv };
