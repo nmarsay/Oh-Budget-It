@@ -1,7 +1,7 @@
 // The full list of spends, which is kept on the phone, and the CSV made from it.
 // Each has t (when, in seconds), p (pence), c (category), n (how many ways it is split),
 // where and what. One that was moved to another date also has an id: the time it had at first,
-// which is how the watch knows it.
+// which is how the watch knows it. auto marks the ones added by recurring.js.
 
 var KEY = 'spends';
 
@@ -88,8 +88,11 @@ function stats(list) {
   });
   return found;
 }
-// The last one to be added, whatever its date
-function latest() { return load().sort(function (a, b) { return id(a) - id(b); }).pop(); }
+// The last one from the watch, whatever its date
+function latest() {
+  return load().filter(function (s) { return !s.auto; })
+    .sort(function (a, b) { return id(a) - id(b); }).pop();
+}
 
 module.exports = { SPLITS: SPLITS, load: load, save: save, id: id, add: add, remove: remove, edit: edit,
   latest: latest, share: share, monthsAgo: monthsAgo, stats: stats, pounds: pounds, makeCsv: makeCsv };

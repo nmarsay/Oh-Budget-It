@@ -1,5 +1,6 @@
 // The settings page. It is one long address with the whole page in it, so it needs no website.
 
+var recurring = require('./recurring');
 var spends = require('./spends');
 var settings = require('./settings');
 
@@ -211,7 +212,7 @@ function pageScript(data) {
   // there when a different category has been picked.
   var history = data.spends.map(function (s) {
     var old = { t: s[1], p: s[2], n: s[3], c: s[4], where: s[5], what: s[6] };
-    return { id: s[0], old: old, t: old.t, cost: (old.p / 100).toFixed(2), n: old.n,
+    return { id: s[0], auto: s[7], old: old, t: old.t, cost: (old.p / 100).toFixed(2), n: old.n,
       where: old.where, what: old.what };
   });
   // In pence, or 0 if it isn't an amount
@@ -222,7 +223,7 @@ function pageScript(data) {
   function share(s) { return Math.round(cost(s) / s.n); }
   function nameOf(row) { return row.name.value.replace(/\s+/g, ' ').trim(); }
   function catRow(s) {
-    return s.row || rows().filter(function (row) { return row.was === s.old.c; })[0];
+    return s.row || rows().filter(function (row) { return row.was && row.was === s.old.c; })[0];
   }
   function catName(s) { return catRow(s) && nameOf(catRow(s)) || s.old.c; }
   // What is different about a spend, or nothing
@@ -236,12 +237,45 @@ function pageScript(data) {
     different.id = s.id;
     return different;
   }
+  function costProblem(s) {
+    if (!cost(s)) return 'The cost should be an amount, like 12 or 4.50.';
+    return cost(s) > 999999 ? 'The most a spend can be is £9,999.99.' : '';
+  }
   function spendProblem(s) {
     if (s.gone || !change(s)) return '';
-    if (!cost(s)) return 'The cost should be an amount, like 12 or 4.50.';
-    if (cost(s) > 999999) return 'The most a spend can be is £9,999.99.';
+    if (costProblem(s)) return costProblem(s);
     if (!s.t) return 'Choose the date of the spend.';
     return new Date(s.t * 1000).setHours(0, 0, 0, 0) > Date.now() ? 'The date can\'t be after today.' : '';
+  }
+  // For a date box
+  function forInput(d) {
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+
+  // The recurring spends. next is the date in the box; a new one, or a different every, starts
+  // the count again from there.
+  function recurringSpend(r) {
+    var next = r.date ? forInput(nextDue(r)) : '';
+    return { old: { c: r.c, date: r.date, count: r.count, every: r.every, next: next },
+      cost: r.p ? (r.p / 100).toFixed(2) : '', n: r.n, where: r.where, what: r.what, every: r.every, next: next };
+  }
+  var recurring = data.recurring.map(recurringSpend);
+  function restarted(r) { return r.next !== r.old.next || r.every !== r.old.every; }
+  function unused(r) { return !r.old.date && !r.what.trim() && !r.cost.trim() && !r.where.trim(); }
+  function recurringNow() {
+    return recurring.filter(function (r) { return !r.gone && !unused(r); }).map(function (r) {
+      return { what: r.what.trim(), p: cost(r), c: catName(r), n: r.n, where: r.where.trim(), every: r.every,
+        date: restarted(r) ? r.next : r.old.date, count: restarted(r) ? 0 : r.old.count };
+    });
+  }
+  function recurringProblem(r) {
+    if (r.gone || unused(r)) return '';
+    if (!r.what.trim()) return 'Fill in What for the recurring spend.';
+    if (costProblem(r)) return costProblem(r);
+    if (!catName(r)) return 'Choose a category for "' + r.what.trim() + '".';
+    if (!r.next) return 'Choose the next date for "' + r.what.trim() + '".';
+    return restarted(r) && r.next < forInput(new Date()) ? 'The next date can\'t be before today.' : '';
   }
 
   // The list of spends, newest first, under their days. Each day opens and closes, and starts
@@ -256,33 +290,42 @@ function pageScript(data) {
     var box = el('spends'), day = '';
     box.textContent = '';
     dayTotals = {};
-    if (opened) openDays[dayOf(opened)] = true;
+    if (opened && !opened.every) openDays[dayOf(opened)] = true;
     history.sort(function (a, b) { return (b.t || 0) - (a.t || 0) || b.id - a.id; });
     history.forEach(function (s) {
       if (s.old.t < data.month) return;
       if (dayOf(s) !== day) box.appendChild(dayLine(day = dayOf(s)));
-      if (!openDays[day]) return;
-      s.line = make('button', 'spend');
-      s.line.onclick = function () {
-        if (s.gone) s.gone = false;
-        else opened = opened === s ? null : s;
-        openDays[dayOf(s)] = true;  // its date may have changed
-        drawSpends();
-        update();
-        s.line.scrollIntoView({ block: 'nearest' });
-      };
-      box.appendChild(s.line);
-      drawLine(s);
-      if (opened === s) box.appendChild(editor(s));
+      if (openDays[day]) addLine(box, s);
     });
     if (!box.firstChild) box.appendChild(make('p', 'soft', 'You have no spends in the last month.'));
     drawTotals();
+
+    var list = el('recurring');
+    list.textContent = '';
+    recurring = recurring.filter(function (r) { return r === opened || !unused(r); });
+    recurring.forEach(function (r) { addLine(list, r); });
   }
+  // A spend of either kind, which opens for changes when it is tapped
+  function addLine(box, s) {
+    s.line = make('button', 'spend');
+    s.line.onclick = function () {
+      if (s.gone) s.gone = false;
+      else opened = opened === s ? null : s;
+      if (!s.every) openDays[dayOf(s)] = true;  // its date may have changed
+      drawSpends();
+      update();
+      s.line.scrollIntoView({ block: 'nearest' });
+    };
+    box.appendChild(s.line);
+    drawLine(s);
+    if (opened === s) box.appendChild(editor(s));
+  }
+  function everyName(r) { return data.every.filter(function (e) { return e[0] === r.every; })[0][1]; }
   function dayLine(day) {
     var line = make('button', 'day' + (openDays[day] ? ' open' : ''));
     line.setAttribute('aria-expanded', !!openDays[day]);
     line.onclick = function () {
-      if (opened && dayOf(opened) === day) opened = null;
+      if (opened && !opened.every && dayOf(opened) === day) opened = null;
       openDays[day] = !openDays[day];
       drawSpends();
     };
@@ -302,10 +345,16 @@ function pageScript(data) {
     var place = rows().indexOf(catRow(s));
     var dot = make('span', 'dot'), about = make('span', 'about');
     dot.style.background = '#' + (data.colours[place] || '555555');
-    about.appendChild(make('span', '', catName(s)));
-    var details = [s.where, s.what];
-    if (s.n > 1) details.unshift(data.splits[s.n - 1] + ', ' + pounds(cost(s)) + ' in all');
-    if (change(s)) details.unshift('Changed');
+    about.appendChild(make('span', '', s.every ? s.what || 'New recurring spend' : catName(s)));
+    var details = s.every ? [catName(s), s.where] : [s.where, s.what];
+    if (s.n > 1) details.push(data.splits[s.n - 1] + ', ' + pounds(cost(s)) + ' in all');
+    if (s.every) {
+      var next = s.next.split('-');
+      details.unshift(everyName(s), s.next && 'next ' + dayName(new Date(next[0], next[1] - 1, next[2])));
+    } else {
+      if (s.auto) details.unshift('Recurring');
+      if (change(s)) details.unshift('Changed');
+    }
     if (s.gone) details = ['Deleted. Tap to put it back.'];
     about.appendChild(make('small', '', details.filter(Boolean).join(' \u00b7 ')));
     s.line.textContent = '';
@@ -337,41 +386,53 @@ function pageScript(data) {
       });
       return select;
     }
-    function two(n) { return (n < 10 ? '0' : '') + n; }
+    // As long as the answers from the watch can be
+    function words(name, part) {
+      field(name, make('input'), s[part], 'wide', function (value) { s[part] = value; }).maxLength = 63;
+    }
 
+    if (s.every) words('What', 'what');
     field('Cost', make('input'), s.cost, '', function (value) { s.cost = value; })
       .setAttribute('inputmode', 'decimal');
     field('Split', menu(data.splits), s.n - 1, '', function (value) { s.n = Number(value) + 1; });
 
-    // A category that has been removed can stay, but can't be picked
+    // A category that has been removed can stay, but can't be picked. A new one has none yet.
     var cats = rows().filter(nameOf), names = cats.map(nameOf);
     if (cats.indexOf(catRow(s)) < 0) {
       cats.push(s.row);
-      names.push(catName(s));
+      names.push(catName(s) || 'Choose');
     }
     field('Category', menu(names), cats.indexOf(catRow(s)), 'wide', function (value) {
       var row = cats[value];
-      s.row = row && row.was !== s.old.c ? row : undefined;
+      s.row = row && row.was && row.was === s.old.c ? undefined : row;
     });
 
-    var date = make('input'), then = new Date(s.t * 1000), today = new Date();
-    function forInput(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+    var date = make('input'), today = forInput(new Date());
     date.type = 'date';
-    date.max = forInput(today);
-    field('Date', date, s.t ? forInput(then) : '', 'wide', function (value) {
-      var part = value.split('-'), old = new Date(s.old.t * 1000);
-      // It keeps its time of day
-      s.t = value ? Math.floor(new Date(part[0], part[1] - 1, part[2], old.getHours(), old.getMinutes(),
-        old.getSeconds()) / 1000) : 0;
-    });
-    // As long as the answers from the watch can be
-    field('Where', make('input'), s.where, 'wide', function (value) { s.where = value; }).maxLength = 63;
-    field('What', make('input'), s.what, 'wide', function (value) { s.what = value; }).maxLength = 63;
+    if (s.every) {
+      var often = data.every.map(function (e) { return e[0]; });
+      field('How often', menu(data.every.map(function (e) { return e[1]; })), often.indexOf(s.every), 'wide',
+        function (value) { s.every = often[value]; });
+      date.min = today;
+      field('Next date', date, s.next, 'wide', function (value) { s.next = value; });
+    } else {
+      date.max = today;
+      field('Date', date, s.t ? forInput(new Date(s.t * 1000)) : '', 'wide', function (value) {
+        var part = value.split('-'), old = new Date(s.old.t * 1000);
+        // It keeps its time of day
+        s.t = value ? Math.floor(new Date(part[0], part[1] - 1, part[2], old.getHours(), old.getMinutes(),
+          old.getSeconds()) / 1000) : 0;
+      });
+    }
+    words('Where', 'where');
+    if (!s.every) words('What', 'what');
 
     var done = make('button', '', 'Done'), remove = make('button', 'bad', 'Delete');
     done.onclick = function () { s.line.click(); };
     remove.onclick = function () {
       s.gone = true;
+      // One that was never saved just goes
+      recurring = recurring.filter(function (r) { return r !== s || r.old.date; });
       opened = null;
       drawSpends();
       update();
@@ -387,7 +448,7 @@ function pageScript(data) {
       return { name: row.name.value, was: row.was, target: row.target.value };
     }), sort: el('sort').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
       split: el('split').checked, where: el('where').checked, what: el('what').checked,
-      spends: history.map(change).filter(Boolean) };
+      spends: history.map(change).filter(Boolean), recurring: recurringNow() };
   }
   // Only the progress ring has a graph for each category
   function showSkip() { el('skip').parentNode.hidden = data.donuts && el('graph').value !== '0'; }
@@ -468,6 +529,13 @@ function pageScript(data) {
     update();
     row.name.focus();
   };
+  el('addRecurring').onclick = function () {
+    opened = recurringSpend({ what: '', c: '', n: 1, where: '', every: 'month' });
+    recurring.push(opened);
+    drawSpends();
+    update();
+    opened.line.scrollIntoView();
+  };
   el('reset').onclick = function () {
     var old = rows();
     data.defaults.forEach(function (name) {
@@ -486,9 +554,9 @@ function pageScript(data) {
       (byDate(result.pay.type) && !result.pay.date ? 'Choose the date of one of your pay days.' : '');
     if (problem) showPart(cats.problem ? 'Input' : 'Display');
     else {
-      var wrong = history.filter(spendProblem)[0];
+      var wrong = history.filter(spendProblem)[0] || recurring.filter(recurringProblem)[0];
       if (wrong) {
-        problem = spendProblem(wrong);
+        problem = wrong.every ? recurringProblem(wrong) : spendProblem(wrong);
         opened = wrong;
         showPart('Spends');
         wrong.line.scrollIntoView();
@@ -541,12 +609,14 @@ function make() {
     sort: settings.loadSort(),
     stats: spends.stats(list),
     splits: spends.SPLITS,
+    every: recurring.EVERY,
+    recurring: recurring.load(),
     month: spends.monthsAgo(1),
     // The Spends tab shows the last month. The longest pay period is five weeks, so these are
     // enough for any of the pay day choices.
     spends: list.filter(function (s) { return s.t > Date.now() / 1000 - 40 * 86400; })
       .map(function (s) {
-        return [spends.id(s), s.t, s.p, s.n || 1, s.c, s.where || '', s.what || ''];
+        return [spends.id(s), s.t, s.p, s.n || 1, s.c, s.where || '', s.what || '', s.auto || 0];
       })
   };
 
@@ -646,7 +716,14 @@ function make() {
 
     '<section id="partSpends" hidden><h2>The last month</h2>' +
     '<p class="soft">Tap a day to open it, then a spend to change or delete it. The amounts are your share.</p>' +
-    '<div id="spends"></div></section>' +
+    '<div id="spends"></div>' +
+    '<h2>Recurring spends</h2><p class="soft">These are added for you when they are due.</p>' +
+    '<div id="recurring"></div><button id="addRecurring">Add recurring spend</button>' +
+    '<details><summary>How this works</summary>' +
+    '<p>Each one is added the first time you open the app on the watch after it is due, with the date it was due. ' +
+    'Any you missed are added too.</p>' +
+    '<p>Changing or deleting one here doesn\'t change the spends it has already added. You can change those in the list above.</p>' +
+    '</details></section>' +
 
     '<section id="partDisplay" hidden>' +
     '<h2>Pay day</h2>' +
@@ -679,11 +756,12 @@ function make() {
     '<textarea id="csv" rows="10" readonly>' + escapeHtml(spends.makeCsv(list)) + '</textarea></details>' +
     '<button id="delete">Delete all spending history</button>' +
     '<div id="sure" hidden><p><b>Delete all your spends (' + list.length + ')?</b> This can\'t be ' +
-    'undone, so copy the CSV first if you might want them. Your categories, targets and pay day ' +
-    'stay. Any other changes on this page won\'t be saved.</p>' +
+    'undone, so copy the CSV first if you might want them. Your categories, targets, pay day ' +
+    'and recurring spends stay. Any other changes on this page won\'t be saved.</p>' +
     '<button id="really">Yes, delete everything</button><button id="keep">Cancel</button></div></section>' +
     '<div id="saveBar"><div id="problem"></div><button id="save">Save changes</button></div>' +
     '<script>' + settings.payPeriod.toString() + settings.readCats.toString() +
+    recurring.nextDue.toString() +
     '(' + pageScript.toString() + ')(' +
     JSON.stringify(data).replace(/</g, '\\u003c') + ');</script>';
 
