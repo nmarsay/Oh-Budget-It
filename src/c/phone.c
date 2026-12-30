@@ -77,6 +77,7 @@ static void received(DictionaryIterator *it, void *ctx) {
   Tuple *check = dict_find(it, MESSAGE_KEY_Check), *sure = dict_find(it, MESSAGE_KEY_Sure);
   if (check && sure) {
     Tuple *text = dict_find(it, MESSAGE_KEY_Where);
+    if (!text) text = dict_find(it, MESSAGE_KEY_What);
     if (!text) text = dict_find(it, MESSAGE_KEY_Category);
     if (text) where_answer(check->value->int32, text->value->cstring, sure->value->int32);
     return;

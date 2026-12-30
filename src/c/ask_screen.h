@@ -9,5 +9,5 @@ void ask_screen_create(void);
 // Without the phone it does that straight away.
 void ask_screen_start(int question, void (*done)(void));
 
-// Listens for the first answer, where, without showing its question. Returns false if it can't.
-bool ask_screen_listen(void (*heard)(void));
+// Listens for the answer to one of them, without showing it. Returns false if it can't.
+bool ask_screen_listen(int question, void (*heard)(void));

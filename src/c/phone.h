@@ -8,5 +8,5 @@ void phone_open(void);
 void phone_send_next(void);
 
 // Asks the phone about the new spend, if where is asked first. where_answer() gets the answer.
-typedef enum { CHECK_NOTHING, CHECK_WHERE, CHECK_CATEGORY } PhoneCheck;
+typedef enum { CHECK_NOTHING, CHECK_WHERE, CHECK_CATEGORY, CHECK_WHAT } PhoneCheck;
 void phone_check(PhoneCheck check);

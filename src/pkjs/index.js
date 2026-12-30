@@ -32,12 +32,14 @@ Pebble.addEventListener('ready', function () {
   Pebble.sendAppMessage(message);
 });
 
-// When the watch asks where first, it checks the shop (1), then asks for the category (2)
+// When the watch asks where first, it checks the shop (1), asks what is usually bought
+// there (3), then asks for the category (2)
 function answer(p) {
   if (p.Check === 1) {
     var shop = shops.check(p.Where);
     return { Check: 1, Where: shop.name, Sure: shop.sure };
   }
+  if (p.Check === 3) return { Check: 3, What: shops.usual(p.Where), Sure: 0 };
   var guess = shops.guess(p.Where, p.What, settings.loadCats());
   return { Check: 2, Category: guess.cat, Sure: guess.sure ? 1 : 0 };
 }

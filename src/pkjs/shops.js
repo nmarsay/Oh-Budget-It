@@ -60,37 +60,48 @@ function difference(a, b) {
   return score;
 }
 
-// Every shop in some spends, by its key, with how often each spelling was used
-function find(list) {
-  var shops = {};
+// Every answer in some spends, by its key, with how often each spelling was used. The part is where
+// or what.
+function find(list, part) {
+  var found = {};
   list.forEach(function (s) {
-    var k = key(s.where);
+    var name = s[part], k = key(name);
     if (!k) return;
-    var shop = shops['_' + k] = shops['_' + k] || { key: k, count: 0, last: 0, spellings: {} };
-    shop.count++;
-    shop.last = Math.max(shop.last, s.t);
-    shop.spellings[s.where] = (shop.spellings[s.where] || 0) + 1;
-    if (!shop.name || shop.spellings[s.where] > shop.spellings[shop.name]) shop.name = s.where;
+    var one = found['_' + k] = found['_' + k] || { key: k, count: 0, last: 0, spellings: {} };
+    one.count++;
+    one.last = Math.max(one.last, s.t);
+    one.spellings[name] = (one.spellings[name] || 0) + 1;
+    if (!one.name || one.spellings[name] > one.spellings[one.name]) one.name = name;
   });
-  return shops;
+  return found;
 }
-
-// The most used shops of the last 3 months, for the watch's list. It has room for 250 bytes.
-function forWatch() {
-  var from = spends.monthsAgo(3), room = 250;
-  var shops = find(spends.load().filter(function (s) { return !s.auto && s.t >= from; }));
-  return Object.keys(shops).map(function (k) { return shops[k]; }).sort(function (a, b) {
+// The most used of those, for a list on the watch, which has room for 250 bytes
+function top(found, most) {
+  var room = 250;
+  return Object.keys(found).map(function (k) { return found[k]; }).sort(function (a, b) {
     return b.count - a.count || b.last - a.last;
-  }).slice(0, 10).map(function (shop) { return shop.name; }).filter(function (name) {
+  }).slice(0, most).map(function (one) { return one.name; }).filter(function (name) {
     room -= encodeURIComponent(name).replace(/%../g, 'x').length + 1;
     return room >= 0;
   }).join('\n');
 }
 
+// The most used shops of the last 3 months
+function forWatch() {
+  var from = spends.monthsAgo(3);
+  return top(find(spends.load().filter(function (s) { return !s.auto && s.t >= from; }), 'where'), 10);
+}
+// What was bought most in the last 30 spends at a shop
+function usual(where) {
+  var shop = key(where);
+  return top(find(spends.load().filter(function (s) { return shop && !s.auto && key(s.where) === shop; })
+    .sort(function (a, b) { return b.t - a.t; }).slice(0, 30), 'what'), 5);
+}
+
 // Finds the shop that was meant. sure is EXACT, CLOSE (so ask) or NEW.
 var asked = {};
 function check(text) {
-  var name = spends.tidy(text), k = key(name), shops = find(spends.load());
+  var name = spends.tidy(text), k = key(name), shops = find(spends.load(), 'where');
   var known = shops['_' + k] || shops['_' + key(loadHeard()['_' + k])];
   asked = {};
   if (known) return { name: known.name, sure: EXACT };
@@ -146,4 +157,4 @@ function undone(where) {
 }
 
 module.exports = { EXACT: EXACT, CLOSE: CLOSE, NEW: NEW, key: key, difference: difference,
-  forWatch: forWatch, check: check, guess: guess, added: added, undone: undone };
+  forWatch: forWatch, usual: usual, check: check, guess: guess, added: added, undone: undone };

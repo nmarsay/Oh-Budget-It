@@ -51,8 +51,8 @@ void ask_screen_start(int question, void (*done)(void)) {
   s_done = done;
   ask_from(question);
 }
-bool ask_screen_listen(void (*heard_it)(void)) {
-  s_question = 0;
+bool ask_screen_listen(int question, void (*heard_it)(void)) {
+  s_question = question;
   s_heard = heard_it;
   return can_listen() && dictation_session_start(s_dictation) == DictationSessionStatusSuccess;
 }

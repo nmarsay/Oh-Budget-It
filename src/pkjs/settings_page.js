@@ -788,6 +788,7 @@ function make() {
     'to Ten ways. When it is off, new spends are Personal.</p>' +
     '<p><b>Where, then guess category</b> starts with a list of your most used shops, or you can say one. ' +
     'If it sounds like a shop you have used before, the watch asks if you meant that, and remembers. It also checks before adding a new shop. ' +
+    'If asking what you bought is turned on, it lists what you usually buy there, with the most common first. ' +
     'The category is the one you used there before, and the watch only asks when it isn\'t sure.</p>' +
     '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
     'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p></details>' +
