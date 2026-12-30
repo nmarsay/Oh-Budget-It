@@ -26,13 +26,14 @@ function pageScript(data) {
   }
 
   // The tabs. Save keeps the changes from all of them.
-  var PARTS = ['Input', 'Display', 'Export'];
+  var PARTS = ['Input', 'Spends', 'Display', 'Export'];
   function showPart(name) {
     PARTS.forEach(function (part) {
       el('part' + part).hidden = part !== name;
       el('tab' + part).className = part === name ? 'open' : '';
       el('tab' + part).setAttribute('aria-pressed', part === name);
     });
+    if (name === 'Spends') drawSpends();
     window.scrollTo(0, 0);
   }
   PARTS.forEach(function (part) { el('tab' + part).onclick = function () { showPart(part); }; });
@@ -206,12 +207,158 @@ function pageScript(data) {
     document.addEventListener('pointercancel', stop);
   }
 
+  // The spends, with the changes made to them on this page. old is how each one was. row is only
+  // there when a different category has been picked.
+  var history = data.spends.map(function (s) {
+    var old = { t: s[1], p: s[2], n: s[3], c: s[4], where: s[5], what: s[6] };
+    return { id: s[0], old: old, t: old.t, cost: (old.p / 100).toFixed(2), n: old.n,
+      where: old.where, what: old.what };
+  });
+  // In pence, or 0 if it isn't an amount
+  function cost(s) {
+    var text = s.cost.replace(/[£,\s]/g, '');
+    return /^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(text) ? Math.round(parseFloat(text) * 100) : 0;
+  }
+  function share(s) { return Math.round(cost(s) / s.n); }
+  function nameOf(row) { return row.name.value.replace(/\s+/g, ' ').trim(); }
+  function catRow(s) {
+    return s.row || rows().filter(function (row) { return row.was === s.old.c; })[0];
+  }
+  function catName(s) { return catRow(s) && nameOf(catRow(s)) || s.old.c; }
+  // What is different about a spend, or nothing
+  function change(s) {
+    if (s.gone) return { id: s.id, gone: true };
+    var now = { t: s.t, p: cost(s), n: s.n, where: s.where.trim(), what: s.what.trim() };
+    var different = {};
+    Object.keys(now).forEach(function (part) { if (now[part] !== s.old[part]) different[part] = now[part]; });
+    if (s.row) different.c = catName(s);
+    if (!Object.keys(different).length) return null;
+    different.id = s.id;
+    return different;
+  }
+  function spendProblem(s) {
+    if (s.gone || !change(s)) return '';
+    if (!cost(s)) return 'The cost should be an amount, like 12 or 4.50.';
+    if (cost(s) > 999999) return 'The most a spend can be is £9,999.99.';
+    if (!s.t) return 'Choose the date of the spend.';
+    return new Date(s.t * 1000).setHours(0, 0, 0, 0) > Date.now() ? 'The date can\'t be after today.' : '';
+  }
+
+  // The list of spends, newest first. Only one is open for changes at a time.
+  var opened;
+  function drawSpends() {
+    var box = el('spends'), day = '';
+    box.textContent = '';
+    history.sort(function (a, b) { return (b.t || 0) - (a.t || 0) || b.id - a.id; });
+    history.forEach(function (s) {
+      if (s.old.t < data.month) return;
+      var date = new Date(s.t * 1000);
+      var name = s.t ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()] + ' ' + dayName(date) : 'No date';
+      if (name !== day) box.appendChild(make('h3', '', name));
+      day = name;
+      s.line = make('button', 'spend');
+      s.line.onclick = function () {
+        if (s.gone) s.gone = false;
+        else opened = opened === s ? null : s;
+        drawSpends();
+        update();
+        s.line.scrollIntoView({ block: 'nearest' });
+      };
+      box.appendChild(s.line);
+      drawLine(s);
+      if (opened === s) box.appendChild(editor(s));
+    });
+    if (!box.firstChild) box.appendChild(make('p', 'soft', 'You have no spends in the last month.'));
+  }
+  function drawLine(s) {
+    var place = rows().indexOf(catRow(s));
+    var dot = make('span', 'dot'), about = make('span', 'about');
+    dot.style.background = '#' + (data.colours[place] || '555555');
+    about.appendChild(make('span', '', catName(s)));
+    var details = [s.where, s.what];
+    if (s.n > 1) details.unshift(data.splits[s.n - 1] + ', ' + pounds(cost(s)) + ' in all');
+    if (change(s)) details.unshift('Changed');
+    if (s.gone) details = ['Deleted. Tap to put it back.'];
+    about.appendChild(make('small', '', details.filter(Boolean).join(' \u00b7 ')));
+    s.line.textContent = '';
+    s.line.className = 'spend' + (s.gone ? ' gone' : '');
+    s.line.setAttribute('aria-expanded', opened === s);
+    [dot, about, make('span', 'spent', pounds(share(s)))].forEach(function (part) { s.line.appendChild(part); });
+  }
+  function editor(s) {
+    var box = make('div', 'editor');
+    function field(name, input, value, className, changed) {
+      var label = make('label', className, name);
+      input.value = value;
+      input.oninput = input.onchange = function () {
+        changed(input.value);
+        drawLine(s);
+        update();
+      };
+      label.appendChild(input);
+      box.appendChild(label);
+      return input;
+    }
+    function menu(names) {
+      var select = make('select');
+      names.forEach(function (name, i) {
+        var option = make('option', '', name);
+        option.value = i;
+        select.appendChild(option);
+      });
+      return select;
+    }
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+
+    field('Cost', make('input'), s.cost, '', function (value) { s.cost = value; })
+      .setAttribute('inputmode', 'decimal');
+    field('Split', menu(data.splits), s.n - 1, '', function (value) { s.n = Number(value) + 1; });
+
+    // A category that has been removed can stay, but can't be picked
+    var cats = rows().filter(nameOf), names = cats.map(nameOf);
+    if (cats.indexOf(catRow(s)) < 0) {
+      cats.push(s.row);
+      names.push(catName(s));
+    }
+    field('Category', menu(names), cats.indexOf(catRow(s)), 'wide', function (value) {
+      var row = cats[value];
+      s.row = row && row.was !== s.old.c ? row : undefined;
+    });
+
+    var date = make('input'), then = new Date(s.t * 1000), today = new Date();
+    function forInput(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+    date.type = 'date';
+    date.max = forInput(today);
+    field('Date', date, s.t ? forInput(then) : '', 'wide', function (value) {
+      var part = value.split('-'), old = new Date(s.old.t * 1000);
+      // It keeps its time of day
+      s.t = value ? Math.floor(new Date(part[0], part[1] - 1, part[2], old.getHours(), old.getMinutes(),
+        old.getSeconds()) / 1000) : 0;
+    });
+    // As long as the answers from the watch can be
+    field('Where', make('input'), s.where, 'wide', function (value) { s.where = value; }).maxLength = 63;
+    field('What', make('input'), s.what, 'wide', function (value) { s.what = value; }).maxLength = 63;
+
+    var done = make('button', '', 'Done'), remove = make('button', 'bad', 'Delete');
+    done.onclick = function () { s.line.click(); };
+    remove.onclick = function () {
+      s.gone = true;
+      opened = null;
+      drawSpends();
+      update();
+    };
+    box.appendChild(done);
+    box.appendChild(remove);
+    return box;
+  }
+
   // Everything that Save would keep
   function settingsNow() {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
     }), sort: el('sort').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
-      split: el('split').checked, where: el('where').checked, what: el('what').checked };
+      split: el('split').checked, where: el('where').checked, what: el('what').checked,
+      spends: history.map(change).filter(Boolean) };
   }
   // Only the progress ring has a graph for each category
   function showSkip() { el('skip').parentNode.hidden = data.donuts && el('graph').value !== '0'; }
@@ -241,10 +388,11 @@ function pageScript(data) {
       var day = Math.round((new Date().setHours(0, 0, 0, 0) - period.start) / 86400000) + 1;
       el('period').textContent = dayName(period.start) + ' to ' + dayName(end) + ' \u00b7 day ' + day + ' of ' + days;
       el('nextPay').textContent = 'Next pay day: ' + dayName(period.next);
-      data.recent.forEach(function (s) {
-        if (s[0] * 1000 < period.start.getTime() || s[0] * 1000 >= period.next.getTime()) return;
-        sums['_' + s[2]] = (sums['_' + s[2]] || 0) + s[1];
-        total += s[1];
+      history.forEach(function (s) {
+        if (s.gone || s.t * 1000 < period.start.getTime() || s.t * 1000 >= period.next.getTime()) return;
+        var key = '_' + (s.row ? s.row.was || nameOf(s.row) : s.old.c);
+        sums[key] = (sums[key] || 0) + share(s);
+        total += share(s);
       });
     }
     var taken = {};
@@ -307,11 +455,18 @@ function pageScript(data) {
     var result = settingsNow(), cats = readCats(result.cats);
     var problem = cats.problem ||
       (byDate(result.pay.type) && !result.pay.date ? 'Choose the date of one of your pay days.' : '');
-    el('problem').textContent = problem;
-    if (problem) {
-      showPart(cats.problem ? 'Input' : 'Display');
-      return;
+    if (problem) showPart(cats.problem ? 'Input' : 'Display');
+    else {
+      var wrong = history.filter(spendProblem)[0];
+      if (wrong) {
+        problem = spendProblem(wrong);
+        opened = wrong;
+        showPart('Spends');
+        wrong.line.scrollIntoView();
+      }
     }
+    el('problem').textContent = problem;
+    if (problem) return;
     result.cats = cats.list;
     finish(result);
   };
@@ -356,9 +511,14 @@ function make() {
     colours: settings.COLOURS,
     sort: settings.loadSort(),
     stats: spends.stats(list),
-    // The longest period is five weeks, so these are enough for any of the pay day choices
-    recent: list.filter(function (s) { return s.t > Date.now() / 1000 - 40 * 86400; })
-      .map(function (s) { return [s.t, spends.share(s), s.c]; })
+    splits: spends.SPLITS,
+    month: spends.monthsAgo(1),
+    // The Spends tab shows the last month. The longest pay period is five weeks, so these are
+    // enough for any of the pay day choices.
+    spends: list.filter(function (s) { return s.t > Date.now() / 1000 - 40 * 86400; })
+      .map(function (s) {
+        return [spends.id(s), s.t, s.p, s.n || 1, s.c, s.where || '', s.what || ''];
+      })
   };
 
   var html = '<!doctype html><meta charset="utf-8">' +
@@ -402,10 +562,21 @@ function make() {
     '#save{display:block;width:100%;margin:0;background:#0055aa;border-color:#0055aa;color:#fff}' +
     '#save:disabled{background:var(--button);border-color:var(--line);color:var(--soft)}' +
     '#sure{border:2px solid var(--bad);border-radius:6px;padding:12px}' +
-    '#delete{color:var(--bad);border-color:var(--bad);background:none}' +
+    '#delete,.bad{color:var(--bad);border-color:var(--bad);background:none}' +
+    'h3{margin:20px 0 0;font-size:14px;color:var(--soft)}' +
+    '.spend{display:flex;align-items:center;width:100%;min-height:52px;margin:0;padding:8px 0;border:0;' +
+    'border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}' +
+    '.about{flex:1;min-width:0;padding-left:6px}.about *{display:block;overflow:hidden;' +
+    'white-space:nowrap;text-overflow:ellipsis}.about small{color:var(--soft);font-size:14px}' +
+    '.gone .about span,.gone .spent{text-decoration:line-through;color:var(--soft)}' +
+    '.editor{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px;padding:12px 0 20px;' +
+    'border-bottom:1px solid var(--line)}.editor label{margin:0;font-size:14px;color:var(--soft)}' +
+    '.editor input,.editor select{display:block;width:100%;height:42px;margin-top:4px}' +
+    '.editor button{margin:0}.wide{grid-column:1/3}' +
     '#really{background:#b00020;border-color:#b00020;color:#fff}</style>' +
 
-    '<div id="tabs"><button id="tabInput">Input</button><button id="tabDisplay">Display</button>' +
+    '<div id="tabs"><button id="tabInput">Input</button><button id="tabSpends">Spends</button>' +
+    '<button id="tabDisplay">Display</button>' +
     '<button id="tabExport">Export</button></div>' +
 
     '<section id="partInput"><h2>Categories</h2><p id="period" class="soft"></p>' +
@@ -442,6 +613,10 @@ function make() {
     '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
     'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p></details>' +
     '</section>' +
+
+    '<section id="partSpends" hidden><h2>The last month</h2>' +
+    '<p class="soft">Tap a spend to change or delete it. The amounts are your share.</p>' +
+    '<div id="spends"></div></section>' +
 
     '<section id="partDisplay" hidden>' +
     '<h2>Pay day</h2>' +
