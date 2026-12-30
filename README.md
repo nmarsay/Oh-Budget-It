@@ -30,6 +30,7 @@ To be asked where before the category, set **After the amount, ask for** in the 
 - **Names that are really the same** become the spelling you use most: Tesco, tesco. and Tesco's are one shop. Capitals, accents, spaces, punctuation, double letters, "the" at the start and an "s" at the end of a word don't count.
 - **Names that are nearly the same** get a question, such as "Did you mean Sainsbury's?". Say yes and the phone remembers what it heard, so it won't ask about that again.
 - **New shops** are checked with you before they are added.
+- **What**, if it is turned on, is a list of up to 5 things from your last 30 spends at that shop. It opens on the most common, with **Say it** and **Skip** after them. A shop with none gets the usual question.
 - **The category** comes from your last 5 spends at that shop, or from the ones for the same thing if you say what. If they all agree, it is filled in. If not, the list opens on the likeliest one.
 - **Undo last** makes the phone ask for the category the next time you use that shop, and forget the names it learnt for it.
 
