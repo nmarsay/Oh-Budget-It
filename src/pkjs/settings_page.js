@@ -247,9 +247,9 @@ function pageScript(data) {
     if (!s.t) return 'Choose the date of the spend.';
     return new Date(s.t * 1000).setHours(0, 0, 0, 0) > Date.now() ? 'The date can\'t be after today.' : '';
   }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
   // For a date box
   function forInput(d) {
-    function two(n) { return (n < 10 ? '0' : '') + n; }
     return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
   }
 
@@ -573,6 +573,55 @@ function pageScript(data) {
     document.execCommand('copy');
     el('copy').textContent = 'Copied';
   };
+  // Saving the CSV as a file. plugin.js does the writing, with the parts of the Pebble phone app
+  // that it adds to this page. Older versions of the app don't have them.
+  var app = window.Pebble, folder = null;
+  var plugin = app && app.showDirectoryPicker && new Promise(function (ready) {
+    app.addEventListener('ready', function (e) { if (e.target === 'plugin') ready(); });
+  });
+  function showFolder(chosen) {
+    folder = chosen;
+    el('saveFile').textContent = folder ? 'Save to ' + folder.name : 'Save as a file';
+    el('otherFolder').hidden = !folder;
+  }
+  // The phone remembers the folder from last time
+  if (plugin) {
+    plugin.then(function () { return app.fileSystem.grants(); }).then(function (found) {
+      found = found.filter(function (f) { return f.kind === 'directory' && f.mode === 'readwrite'; });
+      if (found.length) showFolder(found[found.length - 1]);
+    }).catch(function () {});
+  }
+  function saveFile(pick) {
+    var now = new Date(), old = folder;
+    var name = 'Oh Budget It ' + forInput(now) + ' ' + two(now.getHours()) + two(now.getMinutes()) + '.csv';
+    function say(text) { el('fileResult').textContent = text; }
+    if (!plugin) {
+      say('This needs version 2 or later of the Pebble phone app. You can copy the CSV instead.');
+      return;
+    }
+    say('');
+    (folder && !pick ? Promise.resolve(folder) : app.showDirectoryPicker({ mode: 'readwrite' })).then(function (chosen) {
+      say('Saving\u2026');
+      var late = new Promise(function (done, fail) { setTimeout(function () { fail({ name: 'Late' }); }, 15000); });
+      return Promise.race([late, plugin.then(function () {
+        return app.sendMessage('plugin', { folder: chosen.id, name: name, text: el('csv').value });
+      })]).then(function (reply) {
+        if (!reply || !reply.saved) throw { name: reply && reply.error };
+        showFolder(chosen);
+        say('Saved "' + name + '" in ' + chosen.name + '.' +
+          (el('save').disabled ? '' : ' Your unsaved changes aren\'t in it.'));
+        if (old && old.id !== chosen.id) app.fileSystem.revoke(old.id).catch(function () {});
+      });
+    }).catch(function (e) {
+      if (e.name === 'AbortError') return;  // backed out of choosing a folder
+      say(e.name === 'NotAllowedError' ?
+        'Saving files isn\'t allowed. Allow it in this app\'s permissions in the Pebble phone app, then try again.' :
+        'The file couldn\'t be saved. Try again, or choose another folder.');
+    });
+  }
+  el('saveFile').onclick = function () { saveFile(false); };
+  el('otherFolder').onclick = function () { saveFile(true); };
+
   // Asked on the page, as some phones don't show a page's own pop-up questions
   function askDelete(asking) { el('sure').hidden = !asking; el('delete').hidden = asking; }
   el('delete').onclick = function () { askDelete(true); el('sure').scrollIntoView(); };
@@ -752,6 +801,8 @@ function make() {
 
     '<section id="partExport" hidden>' +
     '<h2>All your spends</h2><p class="soft">Total since you started: £' + spends.pounds(total) + '</p>' +
+    '<button id="saveFile">Save as a file</button><button id="otherFolder" hidden>Choose another folder</button>' +
+    '<p id="fileResult" class="soft" role="status"></p>' +
     '<button id="copy">Copy CSV</button><details id="csvBox"><summary>Show the CSV</summary>' +
     '<textarea id="csv" rows="10" readonly>' + escapeHtml(spends.makeCsv(list)) + '</textarea></details>' +
     '<button id="delete">Delete all spending history</button>' +

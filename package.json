@@ -12,6 +12,15 @@
     "targetPlatforms": ["basalt", "chalk", "diorite", "emery", "flint", "gabbro"],
     "watchapp": { "watchface": false },
     "capabilities": ["configurable"],
+    "usesPermissions": [
+      { "name": "WriteFiles", "reason": "To save your spends as a file in a folder you choose", "required": false }
+    ],
+    "plugin": {
+      "description": "Saves your spends as a CSV file.",
+      "script": "plugin.js",
+      "sources": [],
+      "actions": []
+    },
     "messageKeys": ["Time", "Amount", "Category", "Ready", "Categories", "Split", "Splitting", "Undo",
       "Where", "What", "AskWhere", "AskWhat", "Cleared", "Budget", "TotalGraph", "SkipNoTarget"],
     "resources": {
