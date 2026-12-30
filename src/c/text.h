@@ -47,5 +47,5 @@ typedef struct { const char *name; GColor color; } KeyRow;
 void text_draw_key(GContext *ctx, GPoint middle, int radius, const char *heading,
                    const KeyRow *rows, int count, bool above, bool below);
 
-// A line of small text, some way below the middle
+// A line of small text, some way below the middle, or above it if that is negative
 TextLayer *text_hint_line(Layer *root, int from_middle, const char *text);

@@ -11,6 +11,7 @@ typedef struct {
   // The highlight bar's colour and its text's, for each item
   GColor (*color)(int item);
   GColor (*text_color)(int item);
+  int start;        // the item it opens on, if not the first
   MenuLayer *menu;  // only while the list is open
   Font font;
 } List;

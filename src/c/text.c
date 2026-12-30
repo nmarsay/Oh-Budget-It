@@ -183,11 +183,10 @@ void text_draw_key(GContext *ctx, GPoint middle, int radius, const char *heading
   if (below) draw_arrow(ctx, middle, arrow);
 }
 
-// A line of small text below the middle
 TextLayer *text_hint_line(Layer *root, int from_middle, const char *text) {
   GSize size = layer_get_bounds(root).size;
   Space space = {.width = size.w, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0),
-                 .from_middle = from_middle};
+                 .from_middle = abs(from_middle)};
   TextLayer *t = text_label(root, size.h / 2 + from_middle, 1, fit_plain(g_sizes->hint, text, space));
   text_layer_set_text(t, text);
   return t;

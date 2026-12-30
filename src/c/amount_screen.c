@@ -5,8 +5,11 @@
 #include "menus.h"
 #include "new_spend.h"
 #include "screens.h"
+#include "settings.h"
+#include "storage_keys.h"
 #include "text.h"
 #include "tween.h"
+#include "where_screen.h"
 
 #define MAX_POUNDS 9999
 #define HOLD_FAST_MS 2000     // how long to hold a button before it speeds up
@@ -22,7 +25,8 @@ static void show_amount(void) {
   text_layer_set_text(s_title, currency_text(s_editing_pence ? CURRENCY_MINOR : CURRENCY_MAJOR));
   snprintf(s_select, sizeof(s_select), "Select: %s", currency_text(CURRENCY_MINOR_LOWER));
   text_layer_set_text(s_hint, !s_editing_pence ? s_select
-                              : s_pounds || s_pence ? "Select: category" : "Select: graphs");
+                              : s_pounds || s_pence ? setting_is_on(KEY_WHERE_FIRST) ? "Select: where" : "Select: category"
+                              : "Select: graphs");
 }
 
 // How fast a held button counts, per second. Bigger amounts go faster.
@@ -70,7 +74,8 @@ static void select_amount(ClickRecognizerRef r, void *c) {
   if (!s_editing_pence) { s_editing_pence = true; show_amount(); }
   else if (s_pounds || s_pence) {
     g_new_spend.spend.pence = s_pounds * 100 + s_pence;
-    menus_open_categories();
+    if (setting_is_on(KEY_WHERE_FIRST)) where_screen_open();
+    else menus_open_categories();
   } else graph_screen_open();
 }
 static void back(ClickRecognizerRef r, void *c) {

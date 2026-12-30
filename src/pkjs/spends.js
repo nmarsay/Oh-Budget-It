@@ -47,7 +47,12 @@ function add(message) {
     where: tidy(message.Where), what: tidy(message.What) });
   save(list);
 }
-function remove(time) { save(load().filter(function (s) { return id(s) !== time; })); }
+// Returns the one it removed, if it was there
+function remove(time) {
+  var list = load(), gone = list.filter(function (s) { return id(s) === time; })[0];
+  save(list.filter(function (s) { return s !== gone; }));
+  return gone;
+}
 // Makes the changes from the settings page. Each has the id of a spend, then gone if it was
 // deleted, or just the parts that are different.
 function edit(changes) {
@@ -95,5 +100,5 @@ function latest() {
     .sort(function (a, b) { return id(a) - id(b); }).pop();
 }
 
-module.exports = { SPLITS: SPLITS, load: load, save: save, id: id, add: add, remove: remove, edit: edit,
+module.exports = { SPLITS: SPLITS, load: load, save: save, id: id, tidy: tidy, add: add, remove: remove, edit: edit,
   latest: latest, share: share, monthsAgo: monthsAgo, stats: stats, makeCsv: makeCsv };

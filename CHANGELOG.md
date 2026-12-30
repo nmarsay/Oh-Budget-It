@@ -6,6 +6,7 @@
 - Recurring spends, in the same tab, are added for you when they are due: weekly, every 2 or 4 weeks, monthly, every 3 months or yearly.
 - Save the CSV as a file, in a folder you choose on the phone. It is in the settings under Export, and needs version 2 of the Pebble phone app.
 - Choose from 20 currencies in the settings, under Input. Amounts aren't converted. Yen, won and rupees are in whole numbers, up to 999,999.
+- A new choice in the settings, under Input, asks where before the category. The watch starts with a list of your most used shops, or you can say one. If it sounds like a shop you have used before, it asks if you meant that and remembers the answer, and it checks before adding a new shop. The category is the one you used there before, so it only asks when it isn't sure.
 
 ## 2.8.0
 

@@ -50,8 +50,9 @@ static void choose_row_font(List *list, int width) {
   Font font = fit_name(usable_font(g_sizes->row, g_sizes->title), space);
   list->font = font.height < g_sizes->title.height ? g_sizes->title : font;
 }
-static void start_at_bottom(const List *list) {
-  menu_layer_set_selected_index(list->menu, MenuIndex(0, list->count() - 1),
+static void go_to_start(const List *list) {
+  int item = list->start < list->count() ? list->start : 0;
+  menu_layer_set_selected_index(list->menu, MenuIndex(0, item_in_row(list, item)),
                                 PBL_IF_ROUND_ELSE(MenuRowAlignCenter, MenuRowAlignBottom), false);
 }
 static void load(Window *w) {
@@ -68,7 +69,7 @@ static void load(Window *w) {
     .select_click = pick_row});
   menu_layer_set_click_config_onto_window(list->menu, w);
   layer_add_child(root, menu_layer_get_layer(list->menu));
-  start_at_bottom(list);
+  go_to_start(list);
 }
 static void unload(Window *w) {
   List *list = window_get_user_data(w);
@@ -85,5 +86,5 @@ Window *list_create(List *list) {
 void list_refresh(List *list) {
   if (!list->menu) return;
   menu_layer_reload_data(list->menu);
-  start_at_bottom(list);
+  go_to_start(list);
 }

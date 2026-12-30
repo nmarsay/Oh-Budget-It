@@ -14,4 +14,6 @@
 #define KEY_FIRST_SPEND 10    // the queue, up to 39
 #define KEY_SKIP_NO_TARGET 40 // whether to leave out the graphs of categories with no target
 #define KEY_CURRENCY 41
+#define KEY_WHERE_FIRST 42    // whether to ask where before the category
+#define KEY_SHOPS 43          // the most used shops
 #define KEY_FIRST_CAT 100     // the categories' names, up to 119

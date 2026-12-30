@@ -452,7 +452,7 @@ function pageScript(data) {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
     }), sort: el('sort').value, currency: el('currency').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
-      split: el('split').checked, where: el('where').checked, what: el('what').checked,
+      first: el('first').value === '1', split: el('split').checked, where: el('where').checked, what: el('what').checked,
       spends: history.map(change).filter(Boolean), recurring: recurringNow() };
   }
   function showCurrency() {
@@ -460,6 +460,8 @@ function pageScript(data) {
     el('currencyNote').textContent = now.code === data.money.code ? '' :
       'Amounts aren\'t converted. When you save, ' + pounds(1234) + ' becomes ' + now.symbol + small + '.';
   }
+  // Where first always asks where
+  function showFirst() { el('where').parentNode.hidden = el('first').value === '1'; }
   // Only the progress ring has a graph for each category
   function showSkip() { el('skip').parentNode.hidden = data.donuts && el('graph').value !== '0'; }
   var saved;
@@ -516,6 +518,9 @@ function pageScript(data) {
   }
 
   el('graph').value = data.graph;
+  el('first').value = data.first;
+  el('first').onchange = function () { showFirst(); showSave(); };
+  showFirst();
   data.currencies.forEach(function (c) {
     var option = make('option', '', c.name + ' (' + c.symbol.trim() + ')');
     option.value = c.code;
@@ -666,6 +671,7 @@ function make() {
     currencies: currency.LIST,
     pay: settings.loadPay(),
     graph: settings.loadTotalGraph(),
+    first: settings.isOn(settings.FIRST_KEY) ? 1 : 0,
     donuts: watchHasColour(),
     defaults: settings.DEFAULT_CATS,
     cats: settings.loadCats().map(function (name) {
@@ -772,12 +778,17 @@ function make() {
     '</details>' +
 
     '<h2>When you add a spend</h2>' +
+    '<label>After the amount, ask for <select id="first"><option value="0">Category</option>' +
+    '<option value="1">Where, then guess category</option></select></label>' +
     checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
     checkbox('where', settings.WHERE_KEY, 'Ask where I spent it') +
     checkbox('what', settings.WHAT_KEY, 'Ask what I bought') +
     '<details><summary>What these do</summary>' +
     '<p>Splitting asks how many ways to split each spend, from Personal (just you) and Joint (two) up ' +
     'to Ten ways. When it is off, new spends are Personal.</p>' +
+    '<p><b>Where, then guess category</b> starts with a list of your most used shops, or you can say one. ' +
+    'If it sounds like a shop you have used before, the watch asks if you meant that, and remembers. It also checks before adding a new shop. ' +
+    'The category is the one you used there before, and the watch only asks when it isn\'t sure.</p>' +
     '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
     'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p></details>' +
     '<h2>Currency</h2><select id="currency" aria-label="Currency" style="max-width:100%"></select>' +

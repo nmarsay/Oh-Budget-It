@@ -13,7 +13,11 @@ static int s_cat;  // the one picked for the new spend
 
 static void set_split(int ways) {
   g_new_spend.spend.split = ways;
-  ask_screen_start();
+  if (setting_is_on(KEY_WHERE_FIRST)) new_spend_save();  // the questions have been asked
+  else {
+    memset(g_new_spend.answers, 0, sizeof(g_new_spend.answers));
+    ask_screen_start(0, new_spend_save);
+  }
 }
 
 static void cat_pick(int item) {
@@ -55,6 +59,16 @@ void menus_create(void) {
   s_split_win = list_create(&s_split_list);
   s_option_win = list_create(&s_option_list);
 }
-void menus_open_categories(void) { window_stack_push(s_cat_win, true); }
+static void open_categories_on(int item) {
+  s_cat_list.start = item;
+  window_stack_push(s_cat_win, true);
+}
+void menus_open_categories(void) { open_categories_on(0); }
+void menus_guess_category(const char *name, bool sure) {
+  int item = cats_count() - 1;
+  while (item >= 0 && strcmp(cats_name(item), name) != 0) item--;
+  if (item >= 0 && sure) cat_pick(item);
+  else open_categories_on(item < 0 ? 0 : item);
+}
 void menus_open_options(void) { window_stack_push(s_option_win, true); }
 void menus_refresh_categories(void) { list_refresh(&s_cat_list); }
