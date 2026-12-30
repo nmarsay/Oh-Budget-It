@@ -28,7 +28,9 @@ Choose one of 20 currencies in the settings, under Input. It starts as pounds. C
 
 Indian rupees, Japanese yen and South Korean won have no pence in everyday use. For these the first number you set on the watch is the hundreds, then the last two digits, and the most is 999,999. Changing between one of these and the others moves the point: £12.34 becomes ¥1234.
 
-To add a currency, add it to `LIST` in `src/pkjs/currency.js`.
+The watch's big font doesn't have every symbol, so the watch shows EUR for €, JPY and CNY for ¥, KRW for ₩, Rs for ₹ and zl for zł.
+
+To add a currency, add it to `LIST` in `src/pkjs/currency.js`. The parts of an amount can have up to 11 letters, or fewer with accents.
 
 ## Pay day
 
