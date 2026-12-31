@@ -12,8 +12,8 @@
 #include "tween.h"
 
 // The full ring is the target. The category's colour is what has been spent, up to today's
-// amount: an even share of the target for the days so far. The gap between the two is green or red,
-// as deep as the marks for the days, with white inside it to keep it apart from the other colours.
+// amount: an even share of the target for the days so far. The gap between the two is green or red.
+// What has been spent is twice as thick as the rest, reaching in towards the middle.
 // Over the target, the red carries on past the start and covers the colour, up to today's amount.
 #define UNDER_COLOR PBL_IF_COLOR_ELSE(GColorGreen, GColorWhite)
 #define OVER_COLOR PBL_IF_COLOR_ELSE(GColorRed, GColorBlack)
@@ -114,21 +114,17 @@ static GColor spent_mark_color(int line) {
   return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorWhite, GColorWhite);
 }
 
-static void fill_gap(GContext *ctx, GRect bounds, GColor color, int to) {
-  ring_fill(ctx, bounds, color, 0, to);
-  ring_fill_inner_half(ctx, bounds, GColorWhite, 0, to);
-}
-
 static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   int days = budget_days(&s_budget);
   int today = TRIG_MAX_ANGLE * budget_day(&s_budget) / days;
   ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
-  if (spent < today) fill_gap(ctx, bounds, UNDER_COLOR, today);
-  else fill_gap(ctx, bounds, OVER_COLOR, spent);
+  if (spent < today) ring_fill(ctx, bounds, UNDER_COLOR, 0, today);
+  else ring_fill(ctx, bounds, OVER_COLOR, 0, spent);
+  ring_fill_middle(ctx, bounds, GColorWhite);
   int spent_end = PBL_IF_COLOR_ELSE(spent < today ? spent : today, spent);
   // How far the red carries on. Black and white watches have no other colour to show this in.
   int past_start = PBL_IF_COLOR_ELSE(spent > TRIG_MAX_ANGLE ? spent - TRIG_MAX_ANGLE : 0, 0);
-  ring_fill(ctx, bounds, spent_color(line), past_start, spent_end);
+  ring_fill_deep(ctx, bounds, ring_double_radius(bounds), spent_color(line), past_start, spent_end);
 
   for (int day = 0; day < days; day++) {
     int angle = TRIG_MAX_ANGLE * day / days;
@@ -170,15 +166,7 @@ static void draw_picked(GContext *ctx, GRect bounds) {
   if (to < from + THINNEST) to = from + THINNEST;
   if (to > TRIG_MAX_ANGLE) to = TRIG_MAX_ANGLE;
   if (from > to - THINNEST) from = to - THINNEST;
-  ring_fill_deep(ctx, bounds, slice_color(picked), from, to);
-}
-
-// The middle is the category's colour, or white for the total and on black and white watches
-static GColor middle_color(int line) {
-  return PBL_IF_COLOR_ELSE(line ? cats_color(line - 1) : GColorWhite, GColorWhite);
-}
-static GColor text_color(int line) {
-  return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorBlack, GColorBlack);
+  ring_fill_deep(ctx, bounds, ring_deep_radius(bounds), slice_color(picked), from, to);
 }
 
 static void draw_text(GContext *ctx, GRect bounds, int number) {
@@ -226,9 +214,9 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
     money_write(cost, target);
     snprintf(second, sizeof(second), "of %s", cost);
   }
-  text_draw_lines(ctx, grect_center_point(&bounds),
-                  picked >= 0 ? ring_deep_radius(bounds) : ring_inner_radius(bounds),
-                  text_color(number), lines, count);
+  int radius = picked >= 0 ? ring_deep_radius(bounds) :
+               has_target(number) && !is_donut(number) ? ring_double_radius(bounds) : ring_inner_radius(bounds);
+  text_draw_lines(ctx, grect_center_point(&bounds), radius, lines, count);
 }
 
 static GColor line_color(int line) {
@@ -245,11 +233,15 @@ static void draw(Layer *layer, GContext *ctx) {
     line_graph_draw(ctx, bounds, &s_budget, line, line ? cats_name(line - 1) : "Total",
                     line_color(line), spent);
   } else {
-    if (is_donut(line)) draw_donut(ctx, bounds, spent);
-    else if (has_target(line)) draw_ring(ctx, bounds, line, spent);
-    else ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
-    ring_fill_middle(ctx, bounds, middle_color(line));
-    if (is_donut(line)) draw_picked(ctx, bounds);
+    if (is_donut(line)) {
+      draw_donut(ctx, bounds, spent);
+      ring_fill_middle(ctx, bounds, GColorWhite);
+      draw_picked(ctx, bounds);
+    } else if (has_target(line)) draw_ring(ctx, bounds, line, spent);
+    else {
+      ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
+      ring_fill_middle(ctx, bounds, GColorWhite);
+    }
   }
   if (PBL_IF_ROUND_ELSE(graph->moving, false)) ring_cut_corners(ctx, bounds, BEHIND);
   if (!is_line) draw_text(ctx, bounds, line);

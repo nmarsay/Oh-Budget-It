@@ -13,6 +13,7 @@
 - The settings show the graph you have chosen, at the top of Display. Swipe it to go from the total to each category. It uses your own spends, and changes as you change the settings.
 - Correct or add names for where and what in the settings, under Input. A correction changes your past spends too, and is used whenever the watch hears the old name again.
 - The settings open on Display, which is now the first tab.
+- The progress ring has a white middle for every category. What you have spent is twice as thick as before, reaching in towards the middle, and the green or red is as thick as the rest of the ring.
 - On the donut of your budget, the slice you pick is now thicker, and reaches towards the middle. The others stay as they are, where they used to get thinner.
 - The donut of your spending works the same way, and shows how much of the total each slice is. It no longer has a list of names in the middle.
 - Saving the settings no longer closes them. This needs version 2 of the Pebble phone app.

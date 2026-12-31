@@ -78,9 +78,9 @@ The original list is `DEFAULT_CATS`, in both `src/c/settings.c` and `src/pkjs/se
 Press Select twice on 0.00 to see how you are doing in this pay period. It starts with the total, and Up and Down go round your categories as if they were on a big wheel. Select opens the menu.
 
 - The whole ring is the target.
-- **The category's colour** is what you have spent. It is dark grey for the total.
+- **The category's colour** is what you have spent, twice as thick as the rest of the ring. It is dark grey for the total.
 - The **black line** is today's amount: an even share of the target for the days so far, counting today.
-- The gap between them is **green** if you have spent less than today's amount, and **red** if you have spent more. The green or red is as deep as the short marks, with white inside it.
+- The gap between them is **green** if you have spent less than today's amount, and **red** if you have spent more.
 - When you go over the target, the red carries on past the top and covers the start of the category's colour. A quarter of the way round again means you are a quarter over. It stops at the black line, so the red goes all the way round when you are a long way over. Black and white watches don't show this.
 - The short marks are the days of the pay period.
 

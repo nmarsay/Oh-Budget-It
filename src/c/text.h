@@ -41,7 +41,7 @@ TextLayer *text_three_lines(Layer *root, const char *text, bool ends_in_name, Fo
 void text_draw_across(GContext *ctx, GRect bounds, int y, const char *text, Font font);
 
 // Draws some lines in the middle of a circle: a name, then the rest, which are all the same size.
-void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
+void text_draw_lines(GContext *ctx, GPoint middle, int radius,
                      const char *const *lines, int count);
 
 // A line of small text, some way below the middle, or above it if that is negative
