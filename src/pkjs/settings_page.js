@@ -635,10 +635,8 @@ function pageScript(data, phone, view) {
     var named = summary.cats.filter(function (c) { return !c.gone && c.name; });
     var spent = summary.cats.filter(function (c) { return c.spent > 0; });
     var views = [{ name: 'Total' }];
-    if (kind === 1) spent.forEach(function (c) { views.push({ name: c.name, slice: c }); });
-    else if (kind === 2) {
-      for (var i = 3; i < spent.length; i += 3) views.push({ name: 'More ' + i, from: Math.min(i, spent.length - 3) });
-    } else {
+    if (kind === 1 || kind === 2) spent.forEach(function (c) { views.push({ name: c.name, slice: c }); });
+    else {
       named.forEach(function (c) { if (c.target || !el('skip').checked) views.push({ name: c.name, cat: c }); });
     }
     return views;
@@ -1035,7 +1033,7 @@ function content() {
     (!colour ? '' : '<p><b>Donut of my budget:</b> the whole ring is all your targets. Each category you have spent in is a slice, ' +
     'and light grey is what is left. Up and Down go round the slices, to show what you spent and how much of the target that is.</p>' +
     '<p><b>Donut of my spending:</b> the whole ring is what you have spent, shared between your categories. ' +
-    'The middle names them, with the most spent first. Up and Down scroll the names.</p>') +
+    'Up and Down go round the slices, to show what you spent and how much of the total that is.</p>') +
     '<p>With the progress ring and the line chart, Up and Down go to one for each category.' +
     (!colour ? '' : ' The donuts don\'t have these.') + '</p></details>' +
     checkbox('skip', settings.SKIP_KEY, 'Leave out categories with no target') + '</div>' +
