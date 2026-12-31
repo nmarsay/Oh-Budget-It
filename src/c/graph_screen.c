@@ -114,10 +114,11 @@ static GColor spent_mark_color(int line) {
   return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorWhite, GColorWhite);
 }
 
-// How far in the spent part of a ring reaches. It is less when over the target, as there is more to say.
+// How far in the spent part of a ring reaches. It is less when over the target, as there is more to
+// say, and on small screens, or the words would be tiny.
 static int spent_radius(GRect bounds, int line) {
   bool over = s_budget.lines[line].spent > s_budget.lines[line].target;
-  return over ? ring_deep_radius(bounds) : ring_double_radius(bounds);
+  return over || bounds.size.w < 200 ? ring_deep_radius(bounds) : ring_double_radius(bounds);
 }
 
 static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
