@@ -1,6 +1,7 @@
 // The settings page. It is one long address with the whole page in it, so it needs no website.
 
 var currency = require('./currency');
+var preview = require('./preview');
 var recurring = require('./recurring');
 var spends = require('./spends');
 var settings = require('./settings');
@@ -10,8 +11,25 @@ function escapeHtml(text) {
     .replace(/"/g, '&quot;');
 }
 
-// Runs in the settings page, not here. data has the settings and the latest spends.
-function pageScript(data) {
+// The next two run in the settings page, not here.
+
+// The parts of the Pebble phone app that it adds to the page, or null for versions before 2.0. up
+// says whether the code on the phone (pkjs) is ready for messages, and plugin waits for plugin.js.
+function findPhone() {
+  var app = window.Pebble, phone = { app: app, up: false };
+  if (!app || !app.sendMessage || !app.addEventListener) return null;
+  phone.plugin = new Promise(function (ready) {
+    app.addEventListener('ready', function (e) {
+      if (e.target === 'plugin') ready();
+      if (e.target === 'pkjs') phone.up = true;
+    });
+  });
+  return phone;
+}
+
+// data has the settings and the latest spends. It runs again after each save, and then view has
+// what was open on the page.
+function pageScript(data, phone, view) {
   function el(id) { return document.getElementById(id); }
   function make(tag, className, text) {
     var e = document.createElement(tag);
@@ -32,15 +50,36 @@ function pageScript(data) {
       encodeURIComponent(JSON.stringify(result));
   }
 
+  // Saves without closing the page, if the phone app can. The answer is the page with the changes in.
+  function save(result) {
+    result.id = Date.now();
+    if (!phone || !phone.up) {
+      finish(result);
+      return;
+    }
+    el('save').disabled = true;
+    el('save').textContent = 'Saving\u2026';
+    var late = new Promise(function (done, fail) { setTimeout(fail, 5000); });
+    Promise.race([late, phone.app.sendMessage('pkjs', result)]).then(function (page) {
+      if (!page || !page.html) throw page;
+      var details = Array.prototype.map.call(document.querySelectorAll('details'), function (d) { return d.open; });
+      var now = { part: shownPart, days: openDays, details: details, scroll: window.pageYOffset };
+      el('page').outerHTML = page.html;
+      pageScript(page.data, phone, now);
+    }).catch(function () { finish(result); });  // the phone won't save the same one twice
+  }
+
   // The tabs. Save keeps the changes from all of them.
-  var PARTS = ['Input', 'Spends', 'Display', 'Export'];
+  var PARTS = ['Input', 'Spends', 'Display', 'Export'], shownPart;
   function showPart(name) {
+    shownPart = name;
     PARTS.forEach(function (part) {
       el('part' + part).hidden = part !== name;
       el('tab' + part).className = part === name ? 'open' : '';
       el('tab' + part).setAttribute('aria-pressed', part === name);
     });
     if (name === 'Spends') drawSpends();
+    if (name === 'Display') drawPreview();
     window.scrollTo(0, 0);
   }
   PARTS.forEach(function (part) { el('tab' + part).onclick = function () { showPart(part); }; });
@@ -470,7 +509,7 @@ function pageScript(data) {
     }
     choices.forEach(function (c) {
       c.checked = c.value === String(value);
-      c.onchange = function () { outline(); showSkip(); showSave(); };
+      c.onchange = function () { outline(); showSkip(); drawPreview(); showSave(); };
     });
     outline();
   }
@@ -484,6 +523,19 @@ function pageScript(data) {
     el('problem').textContent = '';
   }
 
+  // The watch's graph of the total, with the changes made on this page
+  var summary;
+  function drawPreview() {
+    el('preview').hidden = !summary;
+    if (!summary || el('partDisplay').hidden) return;
+    drawGraph(el('graphView'), data.watch, Number(picked('graph')), summary, function (amount, nearest) {
+      if (data.money.whole) return data.money.onWatch + Math.round(amount);
+      return data.money.onWatch + (amount / 100).toFixed(nearest ? 0 : 2);
+    });
+    var name = document.querySelector('[name=graph]:checked').parentNode.querySelector('b').textContent;
+    el('graphView').setAttribute('aria-label', name + ' for your total, as the watch shows it');
+  }
+
   // Works out the period and the sums again, as the settings change
   function update() {
     var p = pay();
@@ -492,6 +544,7 @@ function pageScript(data) {
     el('dayBox').hidden = p.type !== 'month';
     el('dateBox').hidden = !byDate(p.type);
     var sums = {}, total = 0, listed = 0, targets = 0;
+    summary = null;
     el('period').textContent = 'Choose your pay day in Display to see what you have spent.';
     el('nextPay').textContent = '';
     if (!byDate(p.type) || p.date) {
@@ -502,16 +555,21 @@ function pageScript(data) {
       var day = Math.round((new Date().setHours(0, 0, 0, 0) - period.start) / 86400000) + 1;
       el('period').textContent = dayName(period.start) + ' to ' + dayName(end) + ' \u00b7 day ' + day + ' of ' + days;
       el('nextPay').textContent = 'Next pay day: ' + dayName(period.next);
+      var byDay = [];
+      for (var i = 0; i <= day; i++) byDay.push(0);
+      summary = { start: period.start, day: day, days: days, byDay: byDay, cats: [] };
       history.forEach(function (s) {
         if (s.gone || s.t * 1000 < period.start.getTime() || s.t * 1000 >= period.next.getTime()) return;
         var key = '_' + (s.row ? s.row.was || nameOf(s.row) : s.old.c);
         sums[key] = (sums[key] || 0) + share(s);
         total += share(s);
+        var on = Math.round((new Date(s.t * 1000).setHours(0, 0, 0, 0) - period.start) / 86400000) + 1;
+        for (var i = Math.min(on, day); i <= day; i++) byDay[i] += share(s);
       });
     }
     var taken = {};
     rows().forEach(function (row) { if (row.was) taken['_' + row.was] = true; });
-    rows().forEach(function (row) {
+    rows().forEach(function (row, i) {
       var key = '_' + (row.was || row.name.value.trim());
       // A new row gets the spends of a category that was removed, if it has the same name
       var spent = row.was || !taken[key] ? sums[key] || 0 : 0;
@@ -519,6 +577,7 @@ function pageScript(data) {
       row.spent.textContent = pounds(spent);
       row.spent.className = 'spent' + (target(row) < spent ? ' over' : '');
       listed += spent;
+      if (summary) summary.cats.push({ name: nameOf(row), spent: spent, colour: '#' + data.colours[i] });
       if (target(row) > 0) targets += target(row);
     });
     el('other').hidden = total === listed;
@@ -526,6 +585,12 @@ function pageScript(data) {
     el('targetTotal').textContent = targets ? pounds(targets) : '';
     el('spentTotal').textContent = pounds(total);
     el('spentTotal').className = 'spent' + (targets && total > targets ? ' over' : '');
+    if (summary) {
+      summary.cats.push({ name: 'Other', spent: total - listed, colour: '#555' });
+      summary.target = targets;
+      summary.spent = total;
+    }
+    drawPreview();
     showSave();
   }
 
@@ -554,6 +619,13 @@ function pageScript(data) {
   update();
   saved = JSON.stringify(settingsNow());
   showSave();
+  if (view) {
+    openDays = view.days;
+    document.querySelectorAll('details').forEach(function (d, i) { d.open = view.details[i]; });
+    showPart(view.part);
+    window.scrollTo(0, view.scroll);
+    el('save').textContent = 'Saved';
+  }
 
   el('add').onclick = function () {
     var row = addRow({ name: '', target: '' });
@@ -596,7 +668,7 @@ function pageScript(data) {
     el('problem').textContent = problem;
     if (problem) return;
     result.cats = cats.list;
-    finish(result);
+    save(result);
   };
   el('copy').onclick = function () {
     el('csvBox').open = true;  // it can't be copied while it is hidden
@@ -604,12 +676,8 @@ function pageScript(data) {
     document.execCommand('copy');
     el('copy').textContent = 'Copied';
   };
-  // Saving the CSV as a file. plugin.js does the writing, with the parts of the Pebble phone app
-  // that it adds to this page. Older versions of the app don't have them.
-  var app = window.Pebble, folder = null;
-  var plugin = app && app.showDirectoryPicker && new Promise(function (ready) {
-    app.addEventListener('ready', function (e) { if (e.target === 'plugin') ready(); });
-  });
+  // Saving the CSV as a file. plugin.js does the writing. Older versions of the phone app can't.
+  var app = phone && phone.app, folder = null, plugin = app && app.showDirectoryPicker && phone.plugin;
   function showFolder(chosen) {
     folder = chosen;
     el('saveFile').textContent = folder ? 'Save to ' + folder.name : 'Save as a file';
@@ -657,7 +725,7 @@ function pageScript(data) {
   function askDelete(asking) { el('sure').hidden = !asking; el('delete').hidden = asking; }
   el('delete').onclick = function () { askDelete(true); el('sure').scrollIntoView(); };
   el('keep').onclick = function () { askDelete(false); };
-  el('really').onclick = function () { finish({ clear: true }); };
+  el('really').onclick = function () { save({ clear: true }); };
 }
 
 function checkbox(id, key, text) {
@@ -671,18 +739,22 @@ function choice(group, value, name, about) {
     '</b><small>' + about + '</small></span></label>';
 }
 
-// Whether the watch has a colour screen, or true if the phone can't tell
-function watchHasColour() {
+// The watch's screen. It is the Round 2's if the phone can't tell.
+function findWatch() {
   var watch = typeof Pebble !== 'undefined' && Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
-  return !watch || ['aplite', 'diorite', 'flint'].indexOf(watch.platform) < 0;
+  var platform = watch ? watch.platform : 'gabbro';
+  var size = { gabbro: [260, 260], chalk: [180, 180], emery: [200, 228] }[platform] || [144, 168];
+  return { w: size[0], h: size[1], round: size[0] === size[1],
+    colour: ['aplite', 'diorite', 'flint'].indexOf(platform) < 0 };
 }
 
-// Makes the page's address
-function make() {
+// What is on the page, apart from its styles and scripts, and the data for pageScript
+function content() {
   var list = spends.load(), targets = settings.loadTargets();
   var total = list.reduce(function (sum, s) { return sum + spends.share(s); }, 0);
-  var colour = watchHasColour(), graph = settings.loadTotalGraph();
+  var watch = findWatch(), colour = watch.colour, graph = settings.loadTotalGraph();
   var data = {
+    watch: watch,
     money: currency.load(),
     currencies: currency.LIST,
     pay: settings.loadPay(),
@@ -709,66 +781,8 @@ function make() {
       })
   };
 
-  var html = '<!doctype html><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<style>:root{color-scheme:light dark;--bg:#fff;--text:#222;--soft:#555;--line:#bbb;' +
-    '--button:#f2f2f2;--bad:#b00020;--open:#0055aa}' +
-    '@media (prefers-color-scheme:dark){:root{--bg:#121212;--text:#eee;--soft:#aaa;--line:#555;' +
-    '--button:#2a2a2a;--bad:#ff8a95;--open:#5599ff}}' +
-    'body{font:16px sans-serif;padding:12px 12px 110px;margin:0;color:var(--text);background:var(--bg)}' +
-    'h2{margin:36px 0 8px}h2:first-of-type{margin-top:0}[hidden]{display:none!important}' +
-    'textarea,select,input{font:16px sans-serif;box-sizing:border-box;padding:8px;' +
-    'border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text)}' +
-    'textarea{width:100%}label{display:block;margin:16px 0 8px}' +
-    'input[type=checkbox]{width:22px;height:22px;margin:0 10px 0 0;vertical-align:middle}' +
-    '.choice{display:flex;margin:8px 0;padding:12px 10px;border:2px solid var(--line);border-radius:8px}' +
-    '.chosen{border-color:var(--open)}' +
-    '.choice input{flex:none;width:22px;height:22px;margin:0 10px 0 0}' +
-    '.choice small{display:block;margin-top:4px;color:var(--soft);font-size:14px}' +
-    'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
-    'border-radius:6px;background:var(--button);color:var(--text)}' +
-    '#tabs{display:flex;margin-bottom:20px;border-bottom:1px solid var(--line)}' +
-    '#tabs button{flex:1;margin:0;padding:12px 0;border:0;border-bottom:4px solid transparent;' +
-    'border-radius:0;background:none;color:var(--soft)}' +
-    '#tabs .open{border-color:var(--open);color:var(--text);font-weight:bold}' +
-    'details{margin:12px 0;color:var(--soft)}summary{padding:6px 0}.soft{margin:4px 0;color:var(--soft)}' +
-    '.row{display:flex;align-items:center;padding:5px 0;' +
-    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
-    '.row input{width:100%;padding:8px 5px;pointer-events:none;-webkit-user-select:text;user-select:text}' +
-    '.row input:focus{pointer-events:auto}.target input{text-align:right}' +
-    '.grip,.remove{width:28px}.space{width:34px}.name{flex:1 1 0;min-width:0}' +
-    '.target{width:56px;margin-left:4px;text-align:right}.spent{width:' + (data.money.symbol.length > 1 ? 92 : 72) + 'px;text-align:right;font-size:15px}' +
-    '.head,.head .spent{font-size:14px;color:var(--soft)}#totals{border-top:2px solid var(--line);font-weight:bold}' +
-    '#totals .target{width:80px}.over{color:var(--bad);font-weight:bold}' +
-    '.grip{text-align:center;font-size:22px;color:var(--soft);cursor:grab;touch-action:none}' +
-    // Very small phones need the room for the names, and any part of the row can be held
-    '@media (max-width:340px){.grip{display:none}body{padding-left:8px;padding-right:8px}' +
-    '.row input{font-size:15px}}' +
-    // The one being moved. Its boxes are see-through, so the colour fills the whole row.
-    '.dragged{background:#0055aa;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.5)}' +
-    '.dragged *,.dragged .remove{color:#fff}.dragged input{background:none;border-color:#fff}' +
-    '.remove{height:38px;margin:0;padding:0;border:0;background:none;color:var(--soft);font-size:24px}' +
-    '.dot{width:26px;height:26px;margin:0 3px;border:1px solid #888;border-radius:50%}' +
-    '#saveBar{position:fixed;right:0;bottom:0;left:0;z-index:1;padding:8px 12px;background:var(--bg);' +
-    'border-top:1px solid var(--line)}#problem{color:var(--bad)}#problem:not(:empty){padding:4px 0 8px}' +
-    '#save{display:block;width:100%;margin:0;background:#0055aa;border-color:#0055aa;color:#fff}' +
-    '#save:disabled{background:var(--button);border-color:var(--line);color:var(--soft)}' +
-    '#sure{border:2px solid var(--bad);border-radius:6px;padding:12px}' +
-    '#delete,.bad{color:var(--bad);border-color:var(--bad);background:none}' +
-    '.day,.spend{display:flex;align-items:center;width:100%;min-height:52px;margin:0;padding:8px 0;border:0;' +
-    'border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}' +
-    '.day{font-weight:bold}.arrow{width:32px;text-align:center;font-size:26px;line-height:1;color:var(--soft)}' +
-    '.day.open .arrow{transform:rotate(90deg)}' +
-    '.about{flex:1;min-width:0;padding-left:6px}.about *{display:block;overflow:hidden;' +
-    'white-space:nowrap;text-overflow:ellipsis}.about small{color:var(--soft);font-size:14px}' +
-    '.gone .about span,.gone .spent{text-decoration:line-through;color:var(--soft)}' +
-    '.editor{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px;padding:12px 0 20px;' +
-    'border-bottom:1px solid var(--line)}.editor label{margin:0;font-size:14px;color:var(--soft)}' +
-    '.editor input,.editor select{display:block;width:100%;height:42px;margin-top:4px}' +
-    '.editor button{margin:0}.wide{grid-column:1/3}' +
-    '#really{background:#b00020;border-color:#b00020;color:#fff}</style>' +
-
-    '<div id="tabs"><button id="tabInput">Input</button><button id="tabSpends">Spends</button>' +
+  var html =
+    '<div id="page" style="--spent:' + (data.money.symbol.length > 1 ? 92 : 72) + 'px"><div id="tabs"><button id="tabInput">Input</button><button id="tabSpends">Spends</button>' +
     '<button id="tabDisplay">Display</button>' +
     '<button id="tabExport">Export</button></div>' +
 
@@ -829,16 +843,9 @@ function make() {
     '</details></section>' +
 
     '<section id="partDisplay" hidden>' +
-    '<h2>Pay day</h2>' +
-    '<select id="pay" aria-label="How often"><option value="month">Monthly, on a date</option>' +
-    '<option value="lastwork">Monthly, last working day</option>' +
-    '<option value="week">Weekly</option><option value="fortnight">Every 2 weeks</option>' +
-    '<option value="four">Every 4 weeks</option></select>' +
-    '<label id="dayBox">Day of the month <select id="day"></select></label>' +
-    '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
-    '<p id="nextPay" class="soft"></p>' +
-    '<p class="soft">The graphs on the watch start again each pay day.</p>' +
-    '<h2>Graphs on the watch</h2>' +
+    '<div><h2>Graphs on the watch</h2>' +
+    '<p class="soft">This is your total, with any changes you have made here.</p>' +
+    '<div id="preview"><canvas id="graphView" role="img"></canvas></div>' +
     choice('graph', 0, 'Progress ring', 'What you have spent against your targets, with a ring for each category too.') +
     choice('graph', settings.LINES, 'Line chart', 'What you have spent day by day, with a dashed line for staying on target. Each category has one too.') +
     (!colour ? '' : choice('graph', 1, 'Donut of my budget', 'How much of your whole budget each category has used, and what is left.') +
@@ -854,7 +861,16 @@ function make() {
     'The middle names them, with the most spent first. Up and Down scroll the names.</p>') +
     '<p>With the progress ring and the line chart, Up and Down go to one for each category.' +
     (!colour ? '' : ' The donuts don\'t have these.') + '</p></details>' +
-    checkbox('skip', settings.SKIP_KEY, 'Leave out categories with no target') +
+    checkbox('skip', settings.SKIP_KEY, 'Leave out categories with no target') + '</div>' +
+    '<h2>Pay day</h2>' +
+    '<select id="pay" aria-label="How often"><option value="month">Monthly, on a date</option>' +
+    '<option value="lastwork">Monthly, last working day</option>' +
+    '<option value="week">Weekly</option><option value="fortnight">Every 2 weeks</option>' +
+    '<option value="four">Every 4 weeks</option></select>' +
+    '<label id="dayBox">Day of the month <select id="day"></select></label>' +
+    '<label id="dateBox">One of your pay days <input id="date" type="date"></label>' +
+    '<p id="nextPay" class="soft"></p>' +
+    '<p class="soft">The graphs on the watch start again each pay day.</p>' +
     '</section>' +
 
     '<section id="partExport" hidden>' +
@@ -868,13 +884,79 @@ function make() {
     'undone, so copy the CSV first if you might want them. Your categories, targets, pay day ' +
     'and recurring spends stay. Any other changes on this page won\'t be saved.</p>' +
     '<button id="really">Yes, delete everything</button><button id="keep">Cancel</button></div></section>' +
-    '<div id="saveBar"><div id="problem"></div><button id="save">Save changes</button></div>' +
+    '<div id="saveBar"><div id="problem"></div><button id="save">Save changes</button></div></div>';
+  return { html: html, data: data };
+}
+
+// Makes the page's address
+function make() {
+  var page = content();
+  var html = '<!doctype html><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<style>:root{color-scheme:light dark;--bg:#fff;--text:#222;--soft:#555;--line:#bbb;' +
+    '--button:#f2f2f2;--bad:#b00020;--open:#0055aa}' +
+    '@media (prefers-color-scheme:dark){:root{--bg:#121212;--text:#eee;--soft:#aaa;--line:#555;' +
+    '--button:#2a2a2a;--bad:#ff8a95;--open:#5599ff}}' +
+    'body{font:16px sans-serif;padding:12px 12px 110px;margin:0;color:var(--text);background:var(--bg)}' +
+    'h2{margin:36px 0 8px}h2:first-of-type{margin-top:0}[hidden]{display:none!important}' +
+    'textarea,select,input{font:16px sans-serif;box-sizing:border-box;padding:8px;' +
+    'border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text)}' +
+    'textarea{width:100%}label{display:block;margin:16px 0 8px}' +
+    'input[type=checkbox]{width:22px;height:22px;margin:0 10px 0 0;vertical-align:middle}' +
+    '.choice{display:flex;margin:8px 0;padding:12px 10px;border:2px solid var(--line);border-radius:8px}' +
+    '.chosen{border-color:var(--open)}' +
+    '.choice input{flex:none;width:22px;height:22px;margin:0 10px 0 0}' +
+    '.choice small{display:block;margin-top:4px;color:var(--soft);font-size:14px}' +
+    'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
+    'border-radius:6px;background:var(--button);color:var(--text)}' +
+    '#tabs{display:flex;margin-bottom:20px;border-bottom:1px solid var(--line)}' +
+    '#tabs button{flex:1;margin:0;padding:12px 0;border:0;border-bottom:4px solid transparent;' +
+    'border-radius:0;background:none;color:var(--soft)}' +
+    '#tabs .open{border-color:var(--open);color:var(--text);font-weight:bold}' +
+    'details{margin:12px 0;color:var(--soft)}summary{padding:6px 0}.soft{margin:4px 0;color:var(--soft)}' +
+    '.row{display:flex;align-items:center;padding:5px 0;' +
+    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
+    '.row input{width:100%;padding:8px 5px;pointer-events:none;-webkit-user-select:text;user-select:text}' +
+    '.row input:focus{pointer-events:auto}.target input{text-align:right}' +
+    '.grip,.remove{width:28px}.space{width:34px}.name{flex:1 1 0;min-width:0}' +
+    '.target{width:56px;margin-left:4px;text-align:right}.spent{width:var(--spent);text-align:right;font-size:15px}' +
+    '.head,.head .spent{font-size:14px;color:var(--soft)}#totals{border-top:2px solid var(--line);font-weight:bold}' +
+    '#totals .target{width:80px}.over{color:var(--bad);font-weight:bold}' +
+    '.grip{text-align:center;font-size:22px;color:var(--soft);cursor:grab;touch-action:none}' +
+    // Very small phones need the room for the names, and any part of the row can be held
+    '@media (max-width:340px){.grip{display:none}body{padding-left:8px;padding-right:8px}' +
+    '.row input{font-size:15px}}' +
+    // The one being moved. Its boxes are see-through, so the colour fills the whole row.
+    '.dragged{background:#0055aa;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.5)}' +
+    '.dragged *,.dragged .remove{color:#fff}.dragged input{background:none;border-color:#fff}' +
+    '.remove{height:38px;margin:0;padding:0;border:0;background:none;color:var(--soft);font-size:24px}' +
+    '.dot{width:26px;height:26px;margin:0 3px;border:1px solid #888;border-radius:50%}' +
+    '#saveBar{position:fixed;right:0;bottom:0;left:0;z-index:1;padding:8px 12px;background:var(--bg);' +
+    'border-top:1px solid var(--line)}#problem{color:var(--bad)}#problem:not(:empty){padding:4px 0 8px}' +
+    '#save{display:block;width:100%;margin:0;background:#0055aa;border-color:#0055aa;color:#fff}' +
+    '#save:disabled{background:var(--button);border-color:var(--line);color:var(--soft)}' +
+    // The preview stays in sight while choosing a graph
+    '#preview{position:sticky;top:0;z-index:1;padding:8px 0;background:var(--bg);text-align:center}' +
+    '#graphView{height:160px;border:6px solid #333;border-radius:' + (page.data.watch.round ? '50%' : '16px') + ';vertical-align:top}' +
+    '#sure{border:2px solid var(--bad);border-radius:6px;padding:12px}' +
+    '#delete,.bad{color:var(--bad);border-color:var(--bad);background:none}' +
+    '.day,.spend{display:flex;align-items:center;width:100%;min-height:52px;margin:0;padding:8px 0;border:0;' +
+    'border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}' +
+    '.day{font-weight:bold}.arrow{width:32px;text-align:center;font-size:26px;line-height:1;color:var(--soft)}' +
+    '.day.open .arrow{transform:rotate(90deg)}' +
+    '.about{flex:1;min-width:0;padding-left:6px}.about *{display:block;overflow:hidden;' +
+    'white-space:nowrap;text-overflow:ellipsis}.about small{color:var(--soft);font-size:14px}' +
+    '.gone .about span,.gone .spent{text-decoration:line-through;color:var(--soft)}' +
+    '.editor{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px;padding:12px 0 20px;' +
+    'border-bottom:1px solid var(--line)}.editor label{margin:0;font-size:14px;color:var(--soft)}' +
+    '.editor input,.editor select{display:block;width:100%;height:42px;margin-top:4px}' +
+    '.editor button{margin:0}.wide{grid-column:1/3}' +
+    '#really{background:#b00020;border-color:#b00020;color:#fff}</style>' + page.html +
     '<script>' + settings.payPeriod.toString() + settings.readCats.toString() +
-    recurring.nextDue.toString() +
-    '(' + pageScript.toString() + ')(' +
-    JSON.stringify(data).replace(/</g, '\\u003c') + ');</script>';
+    recurring.nextDue.toString() + preview.drawGraph.toString() + findPhone.toString() + pageScript.toString() +
+    'pageScript(' + JSON.stringify(page.data).replace(/</g, '\\u003c') + ',findPhone());</script>';
 
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
 }
 
-module.exports = { make: make };
+module.exports = { make: make, content: content };

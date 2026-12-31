@@ -67,13 +67,26 @@ Pebble.addEventListener('showConfiguration', function () {
   Pebble.openURL(settingsPage.make());
 });
 
+// Saves what the settings page sent back, and tells the watch. Returns whether it was any use.
+var lastSaved;
+function save(result) {
+  if (result && result.id && result.id === lastSaved) return true;  // the page tried twice
+  if (!result || !settings.apply(result)) return false;
+  lastSaved = result.id;
+  recurring.addDue();  // one can start today
+  Pebble.sendAppMessage(forWatch());
+  return true;
+}
+// The page is still open, and gets the new version of what is on it. This needs version 2 of the
+// phone app. With older ones, the page closes to save.
+Pebble.addEventListener('configmessage', function (e) {
+  e.respond(save(e.data) ? settingsPage.content() : {});
+});
 Pebble.addEventListener('webviewclosed', function (e) {
   var result;
   // Some phones pass the text on still encoded. Closing without saving gives none.
   try { result = JSON.parse(e.response); } catch (err) {
     try { result = JSON.parse(decodeURIComponent(e.response)); } catch (err2) { return; }
   }
-  if (!result || !settings.apply(result)) return;
-  recurring.addDue();  // one can start today
-  Pebble.sendAppMessage(forWatch());
+  save(result);
 });

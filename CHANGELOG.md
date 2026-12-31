@@ -10,6 +10,8 @@
 - The watch no longer asks for a spoken answer if the phone disconnects while the app is open.
 - The graphs are big buttons in the settings, under Display, with a short description of each.
 - A new graph, the line chart, shows what you have spent day by day through the pay period, with a dashed line for staying on target. There is one for the total and one for each category. Choose it in the settings, under Display. It works on black and white watches too.
+- The settings show the graph you have chosen, at the top of Display. It uses your own spends, and changes as you change the settings.
+- Saving the settings no longer closes them. This needs version 2 of the Pebble phone app.
 
 ## 2.8.0
 

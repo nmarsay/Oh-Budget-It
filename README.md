@@ -58,7 +58,7 @@ Set your pay day in the app's settings, under Display. Each budget period runs f
 
 ## Categories and targets
 
-Open the app on the watch, then open its settings in the Pebble phone app. There is a row for each category, with its target and what you have spent in this pay period. Only your share of split spends counts. Targets are optional, and an amount over its target turns red. Press Save changes when you have finished; it stays grey until there is something to save.
+Open the app on the watch, then open its settings in the Pebble phone app. There is a row for each category, with its target and what you have spent in this pay period. Only your share of split spends counts. Targets are optional, and an amount over its target turns red. Press Save changes when you have finished; it stays grey until there is something to save. With version 2 or later of the Pebble phone app, the page stays open after saving.
 
 - **Sort by** puts the list in order once, when you choose it: by name, by target, or by what you have used most. "Last month" is the month up to today, not the pay period. The order then stays until you sort or drag again.
 - **Colours** belong to the places in the list, so the first category is always navy, and a category changes colour when it moves. The order keeps neighbouring colours easy to tell apart. The watch uses them for the highlight bar and the graphs. There are no reds or greens, because the graphs use those, and no black or white. To change them, edit `COLORS` in `src/c/settings.c` and `COLOURS` in `src/pkjs/settings.js`.
@@ -162,7 +162,7 @@ The watch's code is in `src/c`:
 | `phone.c` | Messages to and from the phone |
 | `list.c`, `text.c`, `ring.c`, `tween.c`, `screens.c` | Shared by the screens: lists, fitting text, drawing rings, movement, and closing screens |
 
-The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `shops.js` (which shop was meant, and its likely category), `recurring.js` (spends that repeat), `currency.js` (the currencies), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
+The phone's code is in `src/pkjs`: `index.js` (messages), `spends.js` (the full history and the CSV), `shops.js` (which shop was meant, and its likely category), `recurring.js` (spends that repeat), `currency.js` (the currencies), `settings.js` (settings, pay periods and checks), `budget.js` (sums for the graphs), `preview.js` (the settings page's drawing of the watch's graph, which copies `graph_screen.c` and `line_graph.c`) and `settings_page.js` (the page itself). Work things out on the phone where you can, and send the watch just the result.
 
 ## Building
 
