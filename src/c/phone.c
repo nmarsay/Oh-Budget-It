@@ -2,6 +2,7 @@
 #include "amount_screen.h"
 #include "budget.h"
 #include "currency.h"
+#include "days.h"
 #include "done_screen.h"
 #include "graph_screen.h"
 #include "menus.h"
@@ -107,6 +108,8 @@ static void received(DictionaryIterator *it, void *ctx) {
   }
   Tuple *budget = dict_find(it, MESSAGE_KEY_Budget);
   if (budget) budget_set(budget->value->data, budget->length);
+  Tuple *days = dict_find(it, MESSAGE_KEY_Days);
+  if (days) days_set(days->value->data, days->length);
   graph_screen_refresh();
   if (dict_find(it, MESSAGE_KEY_Ready)) phone_send_next();
 }
@@ -115,6 +118,6 @@ void phone_open(void) {
   app_message_register_inbox_received(received);
   app_message_register_outbox_sent(sent);
   app_message_register_outbox_failed(failed);
-  // Room for the longest list of categories with the budget and settings, and the longest spend
-  app_message_open(MAX_CATS * NAME_SIZE + sizeof(Budget) + 540, 256);
+  // Room for the longest list of categories with the budget, days and settings, and the longest spend
+  app_message_open(MAX_CATS * NAME_SIZE + sizeof(Budget) + DAYS_SIZE + 540, 256);
 }

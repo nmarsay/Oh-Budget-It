@@ -15,4 +15,5 @@
 #define KEY_CURRENCY 41
 #define KEY_WHERE_FIRST 42    // whether to ask where and what before the category
 #define KEY_SHOPS 43          // the most used shops
+#define KEY_DAYS 44           // what had been spent by each day, up to 47
 #define KEY_FIRST_CAT 100     // the categories' names, up to 119

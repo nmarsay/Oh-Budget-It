@@ -9,6 +9,7 @@
 - Choose between Record categories only and Record full spend details in the settings, under Input. Full details asks where and what before the category. The watch starts with a list of your most used shops, or you can say one. If it sounds like a shop you have used before, it asks if you meant that and remembers the answer, and it checks before adding a new shop. The category is the one you used there before, so it only asks when it isn't sure. For what, the watch lists what you usually buy at that shop, with the most common first. This replaces the settings that asked where and what after the category.
 - The watch no longer asks for a spoken answer if the phone disconnects while the app is open.
 - The graphs are big buttons in the settings, under Display, with a short description of each.
+- A new graph, the line chart, shows what you have spent day by day through the pay period, with a dashed line for staying on target. There is one for the total and one for each category. Choose it in the settings, under Display. It works on black and white watches too.
 
 ## 2.8.0
 

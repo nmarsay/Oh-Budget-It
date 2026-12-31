@@ -11,6 +11,7 @@ var TARGETS_KEY = 'targets';   // pence for each category's name
 var SORT_KEY = 'sortedBy';     // the choice in the settings page's Sort by menu
 var PAY_KEY = 'payDay';
 var GRAPH_KEY = 'totalGraph';   // how the watch draws the total: a number from TotalGraph in src/c/settings.h
+var LINES = 3;                  // the number for line graphs
 var SKIP_KEY = 'skipNoTarget';  // whether the watch leaves out the graphs of categories with no target
 var CLEARED_KEY = 'cleared';   // when the history was last deleted, in seconds
 var EDITED_KEY = 'edited';     // when the settings page last changed a spend, in seconds
@@ -173,7 +174,7 @@ function apply(result) {
   return true;
 }
 
-module.exports = { SPLIT_KEY: SPLIT_KEY, FIRST_KEY: FIRST_KEY,
+module.exports = { LINES: LINES, SPLIT_KEY: SPLIT_KEY, FIRST_KEY: FIRST_KEY,
   SKIP_KEY: SKIP_KEY, DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, loadCats: loadCats,
   loadTargets: loadTargets, loadSort: loadSort, loadPay: loadPay, loadTotalGraph: loadTotalGraph,
   checkPay: checkPay, payPeriod: payPeriod, readCats: readCats, isOn: isOn, clearedAt: clearedAt,

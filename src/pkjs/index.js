@@ -10,7 +10,7 @@ var settingsPage = require('./settings_page');
 // The budget, the most used shops, and the latest spend for Undo last. The watch only uses that spend when it has none
 // of its own to undo.
 function amounts() {
-  var message = { Budget: budget.forWatch(), Shops: shops.forWatch() }, last = spends.latest();
+  var message = { Budget: budget.forWatch(), Days: budget.daysForWatch(), Shops: shops.forWatch() }, last = spends.latest();
   if (last) {
     message.Time = spends.id(last);
     message.Amount = last.p;

@@ -17,10 +17,11 @@ bool cats_set(const char *text);
 GColor cats_color(int item);
 GColor cats_text_color(int item);
 
-// How to draw the graph of the total: like the categories' graphs, or as a donut with a slice for
-// each category. The whole donut is either the target or what has been spent. The numbers are the
-// ones the phone sends. Black and white watches always use the first.
-typedef enum { TOTAL_PROGRESS, TOTAL_BUDGET_DONUT, TOTAL_SPENDING_DONUT } TotalGraph;
+// How to draw the graph of the total: as a ring like the categories' graphs, or as a donut with a
+// slice for each category. The whole donut is either the target or what has been spent. The last
+// one makes the total and the categories all line graphs. The numbers are the ones the phone sends.
+// Black and white watches use the ring in place of a donut.
+typedef enum { TOTAL_PROGRESS, TOTAL_BUDGET_DONUT, TOTAL_SPENDING_DONUT, TOTAL_LINES } TotalGraph;
 TotalGraph total_graph(void);
 void total_graph_set(int choice);
 
