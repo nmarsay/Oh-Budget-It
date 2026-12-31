@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.0
 
 - A new Spends tab in the settings lists your spends from the last month, under days that open and close. Tap one to change its cost, split, category, date, where or what, or to delete it.
 - Recurring spends, in the same tab, are added for you when they are due: weekly, every 2 or 4 weeks, monthly, every 3 months or yearly.
