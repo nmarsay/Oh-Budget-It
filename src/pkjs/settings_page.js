@@ -452,7 +452,8 @@ function pageScript(data) {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
     }), sort: el('sort').value, currency: el('currency').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
-      first: el('first').value === '1', split: el('split').checked, where: el('where').checked, what: el('what').checked,
+      first: method() === 'where', split: el('split').checked,
+      where: method() !== 'category' && el('where').checked, what: method() !== 'category' && el('what').checked,
       spends: history.map(change).filter(Boolean), recurring: recurringNow() };
   }
   function showCurrency() {
@@ -460,8 +461,16 @@ function pageScript(data) {
     el('currencyNote').textContent = now.code === data.money.code ? '' :
       'Amounts aren\'t converted. When you save, ' + pounds(1234) + ' becomes ' + now.symbol + small + '.';
   }
-  // Where first always asks where
-  function showFirst() { el('where').parentNode.hidden = el('first').value === '1'; }
+  // What the watch asks for after the amount: category, voice (the category, then questions to
+  // answer by voice) or where (where first, then the category if it isn't sure)
+  function method() { return document.querySelector('[name=method]:checked').value; }
+  function showMethod() {
+    el('where').parentNode.hidden = method() !== 'voice';  // where first always asks where
+    el('what').parentNode.hidden = method() === 'category';
+    document.querySelectorAll('[name=method]').forEach(function (choice) {
+      choice.parentNode.className = choice.checked ? 'method chosen' : 'method';
+    });
+  }
   // Only the progress ring has a graph for each category
   function showSkip() { el('skip').parentNode.hidden = data.donuts && el('graph').value !== '0'; }
   var saved;
@@ -518,9 +527,6 @@ function pageScript(data) {
   }
 
   el('graph').value = data.graph;
-  el('first').value = data.first;
-  el('first').onchange = function () { showFirst(); showSave(); };
-  showFirst();
   data.currencies.forEach(function (c) {
     var option = make('option', '', c.name + ' (' + c.symbol.trim() + ')');
     option.value = c.code;
@@ -539,6 +545,16 @@ function pageScript(data) {
   el('date').value = data.pay.date;
   el('pay').onchange = el('day').onchange = el('date').onchange = el('date').oninput = update;
   ['skip', 'split', 'where', 'what'].forEach(function (id) { el(id).onchange = showSave; });
+  document.querySelectorAll('[name=method]').forEach(function (choice) {
+    choice.checked = choice.value === data.method;
+    choice.onchange = function () {
+      // Without either question, this would be the same as asking for just the category
+      if (method() === 'voice' && !el('what').checked) el('where').checked = true;
+      showMethod();
+      showSave();
+    };
+  });
+  showMethod();
   el('graph').onchange = function () { showSkip(); showSave(); };
   showSkip();
   data.cats.forEach(addRow);
@@ -656,6 +672,11 @@ function checkbox(id, key, text) {
     text + '</label>';
 }
 
+function methodChoice(value, name, about) {
+  return '<label class="method"><input type="radio" name="method" value="' + value + '"><span><b>' + name +
+    '</b>' + about + '</span></label>';
+}
+
 // Whether the watch has a colour screen, or true if the phone can't tell
 function watchHasColour() {
   var watch = typeof Pebble !== 'undefined' && Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
@@ -671,7 +692,8 @@ function make() {
     currencies: currency.LIST,
     pay: settings.loadPay(),
     graph: settings.loadTotalGraph(),
-    first: settings.isOn(settings.FIRST_KEY) ? 1 : 0,
+    method: settings.isOn(settings.FIRST_KEY) ? 'where' :
+      settings.isOn(settings.WHERE_KEY) || settings.isOn(settings.WHAT_KEY) ? 'voice' : 'category',
     donuts: watchHasColour(),
     defaults: settings.DEFAULT_CATS,
     cats: settings.loadCats().map(function (name) {
@@ -697,15 +719,20 @@ function make() {
   var html = '<!doctype html><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>:root{color-scheme:light dark;--bg:#fff;--text:#222;--soft:#555;--line:#bbb;' +
-    '--button:#f2f2f2;--bad:#b00020;--open:#0055aa}' +
+    '--button:#f2f2f2;--good:#1b6e20;--bad:#b00020;--open:#0055aa}' +
     '@media (prefers-color-scheme:dark){:root{--bg:#121212;--text:#eee;--soft:#aaa;--line:#555;' +
-    '--button:#2a2a2a;--bad:#ff8a95;--open:#5599ff}}' +
+    '--button:#2a2a2a;--good:#81c784;--bad:#ff8a95;--open:#5599ff}}' +
     'body{font:16px sans-serif;padding:12px 12px 110px;margin:0;color:var(--text);background:var(--bg)}' +
     'h2{margin:36px 0 8px}h2:first-of-type{margin-top:0}[hidden]{display:none!important}' +
     'textarea,select,input{font:16px sans-serif;box-sizing:border-box;padding:8px;' +
     'border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text)}' +
     'textarea{width:100%}label{display:block;margin:16px 0 8px}' +
     'input[type=checkbox]{width:22px;height:22px;margin:0 10px 0 0;vertical-align:middle}' +
+    '.method{display:flex;margin:8px 0;padding:12px 10px;border:2px solid var(--line);border-radius:8px}' +
+    '.chosen{border-color:var(--open)}' +
+    '.method input{flex:none;width:22px;height:22px;margin:0 10px 0 0}' +
+    '.method small{display:block;margin-top:4px;color:var(--soft);font-size:14px}' +
+    '.method .good{color:var(--good);font-weight:bold}' +
     'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
     'border-radius:6px;background:var(--button);color:var(--text)}' +
     '#tabs{display:flex;margin-bottom:20px;border-bottom:1px solid var(--line)}' +
@@ -778,12 +805,20 @@ function make() {
     '</details>' +
 
     '<h2>When you add a spend</h2>' +
-    '<label>After the amount, ask for <select id="first"><option value="0">Category</option>' +
-    '<option value="1">Where, then guess category</option></select></label>' +
-    checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
+    '<p class="soft">After the amount, the watch asks for:</p>' +
+    methodChoice('category', 'Category',
+      '<small class="good">\u2713 Works the same without your phone</small>') +
+    methodChoice('voice', 'Category, then where or what',
+      '<small>You say the answers.</small>' +
+      '<small><b>Without your phone:</b> only asks for the category.</small>') +
+    methodChoice('where', 'Where, then guess category',
+      '<small>Pick a shop or say one.</small>' +
+      '<small><b>Without your phone:</b> pick one of your usual shops or skip, then pick the category yourself.</small>') +
     checkbox('where', settings.WHERE_KEY, 'Ask where I spent it') +
     checkbox('what', settings.WHAT_KEY, 'Ask what I bought') +
+    checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
     '<details><summary>What these do</summary>' +
+    '<p><b>Without your phone</b>, the watch keeps up to 30 spends and sends them the next time you open the app with the phone connected.</p>' +
     '<p>Splitting asks how many ways to split each spend, from Personal (just you) and Joint (two) up ' +
     'to Ten ways. When it is off, new spends are Personal.</p>' +
     '<p><b>Where, then guess category</b> starts with a list of your most used shops, or you can say one. ' +
@@ -791,7 +826,7 @@ function make() {
     'If asking what you bought is turned on, it lists what you usually buy there, with the most common first. ' +
     'The category is the one you used there before, and the watch only asks when it isn\'t sure.</p>' +
     '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
-    'internet to turn it into text. If the phone isn\'t connected, the watch doesn\'t ask.</p></details>' +
+    'internet to turn it into text.</p></details>' +
     '<h2>Currency</h2><select id="currency" aria-label="Currency" style="max-width:100%"></select>' +
     '<p id="currencyNote" class="soft" role="status"></p>' +
     '</section>' +

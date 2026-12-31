@@ -36,7 +36,9 @@ static void heard(DictationSession *d, DictationSessionStatus status, char *text
   }
   s_heard();
 }
+// The phone turns the speech into text
 static bool can_listen(void) {
+  if (!connection_service_peek_pebble_app_connection()) return false;
   if (!s_dictation) s_dictation = dictation_session_create(0, heard, NULL);
   return s_dictation != NULL;
 }

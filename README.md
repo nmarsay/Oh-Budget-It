@@ -24,7 +24,7 @@ To erase every spend, use **Delete all spending history** in the settings, under
 
 ## Where first
 
-To be asked where before the category, set **After the amount, ask for** in the settings, under Input. The order is then the amount, where, what (if it is turned on), the category if it isn't clear, then how to split it (if that is turned on).
+To be asked where before the category, choose **Where, then guess category** in the settings, under Input. The order is then the amount, where, what (if it is turned on), the category if it isn't clear, then how to split it (if that is turned on).
 
 - **The list** has up to 10 shops, with the ones you have used most in the last 3 months first. The bar starts on **Say a shop**, and **Skip** is at the end.
 - **Names that are really the same** become the spelling you use most: Tesco, tesco. and Tesco's are one shop. Capitals, accents, spaces, punctuation, double letters, "the" at the start and an "s" at the end of a word don't count.
@@ -103,7 +103,7 @@ When it is off, new spends are Personal. Spends you have already split stay spli
 
 ## Where and what
 
-Turn on **Ask where I spent it**, **Ask what I bought**, or both, in the app's settings. The watch then asks after the category (and the split): press Select and say the answer, or Down to skip it. Answers can be up to 63 letters.
+Choose **Category, then where or what** in the app's settings, under Input, and tick **Ask where I spent it**, **Ask what I bought**, or both. The watch then asks after the category (and the split): press Select and say the answer, or Down to skip it. Answers can be up to 63 letters.
 
 The watch's own voice service turns the speech into text. The phone app sends the recording over the internet to do that. If the phone isn't connected, the watch saves the spend without asking.
 
