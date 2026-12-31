@@ -22,15 +22,15 @@ For spends that repeat, such as rent, use **Add recurring spend** below that lis
 
 To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets, the pay day and recurring spends stay.
 
-## Where first
+## Full spend details
 
-To be asked where before the category, choose **Where, then guess category** in the settings, under Input. The order is then the amount, where, what (if it is turned on), the category if it isn't clear, then how to split it (if that is turned on).
+The settings, under Input, have two ways to add a spend. **Record categories only** asks for the amount, then the category. **Record full spend details** asks for the amount, where, what, the category if it isn't clear, then how to split it (if that is turned on).
 
 - **The list** has up to 10 shops, with the ones you have used most in the last 3 months first. The bar starts on **Say a shop**, and **Skip** is at the end.
 - **Names that are really the same** become the spelling you use most: Tesco, tesco. and Tesco's are one shop. Capitals, accents, spaces, punctuation, double letters, "the" at the start and an "s" at the end of a word don't count.
 - **Names that are nearly the same** get a question, such as "Did you mean Sainsbury's?". Say yes and the phone remembers what it heard, so it won't ask about that again.
 - **New shops** are checked with you before they are added.
-- **What**, if it is turned on, is a list of up to 5 things from your last 30 spends at that shop. It opens on the most common, with **Say it** and **Skip** after them. A shop with none gets the usual question.
+- **What** is a list of up to 5 things from your last 30 spends at that shop. It opens on the most common, with **Say it** and **Skip** after them. A shop with none gets the usual question.
 - **The category** comes from your last 5 spends at that shop, or from the ones for the same thing if you say what. If they all agree, it is filled in. If not, the list opens on the likeliest one.
 - **Undo last** makes the phone ask for the category the next time you use that shop, and forget the names it learnt for it.
 

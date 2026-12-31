@@ -9,7 +9,7 @@
 #include "undo_screen.h"
 #include "where_screen.h"
 
-// The screens go: amount, category, split, questions, done. Or, where first: amount, where, what,
+// The screens go: amount, category, split, done. Or, where first: amount, where, what,
 // category, split, done. The README lists the files.
 int main(void) {
   cats_load();

@@ -22,7 +22,7 @@
       "actions": []
     },
     "messageKeys": ["Time", "Amount", "Category", "Ready", "Categories", "Split", "Splitting", "Undo",
-      "Where", "What", "AskWhat", "Cleared", "Budget", "TotalGraph", "SkipNoTarget", "Currency",
+      "Where", "What", "Cleared", "Budget", "TotalGraph", "SkipNoTarget", "Currency",
       "WhereFirst", "Shops", "Check", "Sure"],
     "resources": {
       "media": [

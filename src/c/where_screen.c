@@ -6,7 +6,6 @@
 #include "new_spend.h"
 #include "phone.h"
 #include "screens.h"
-#include "settings.h"
 #include "storage_keys.h"
 #include "text.h"
 
@@ -82,7 +81,7 @@ static void ask_phone(PhoneCheck check) {
 
 static void find_category(void) { ask_phone(CHECK_CATEGORY); }
 static void where_done(void) {
-  if (setting_is_on(KEY_ASK_WHAT) && where()[0]) ask_phone(CHECK_WHAT);
+  if (where()[0]) ask_phone(CHECK_WHAT);
   else ask_screen_start(find_category);
 }
 static void offer_whats(const char *text) {

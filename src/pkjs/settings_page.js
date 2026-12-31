@@ -452,7 +452,7 @@ function pageScript(data) {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
     }), sort: el('sort').value, currency: el('currency').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
-      first: method() === 'where', split: el('split').checked, what: el('what').checked,
+      first: method() === 'where', split: el('split').checked,
       spends: history.map(change).filter(Boolean), recurring: recurringNow() };
   }
   function showCurrency() {
@@ -460,10 +460,10 @@ function pageScript(data) {
     el('currencyNote').textContent = now.code === data.money.code ? '' :
       'Amounts aren\'t converted. When you save, ' + pounds(1234) + ' becomes ' + now.symbol + small + '.';
   }
-  // What the watch asks for after the amount: category, or where (then the category if it isn't sure)
+  // What the watch asks for after the amount: category, or where (and what, then the category if
+  // it isn't sure)
   function method() { return document.querySelector('[name=method]:checked').value; }
   function showMethod() {
-    el('what').parentNode.hidden = method() === 'category';
     document.querySelectorAll('[name=method]').forEach(function (choice) {
       choice.parentNode.className = choice.checked ? 'method chosen' : 'method';
     });
@@ -541,7 +541,7 @@ function pageScript(data) {
   el('day').value = data.pay.day;
   el('date').value = data.pay.date;
   el('pay').onchange = el('day').onchange = el('date').onchange = el('date').oninput = update;
-  ['skip', 'split', 'what'].forEach(function (id) { el(id).onchange = showSave; });
+  ['skip', 'split'].forEach(function (id) { el(id).onchange = showSave; });
   document.querySelectorAll('[name=method]').forEach(function (choice) {
     choice.checked = choice.value === data.method;
     choice.onchange = function () {
@@ -669,7 +669,7 @@ function checkbox(id, key, text) {
 
 function methodChoice(value, name, about) {
   return '<label class="method"><input type="radio" name="method" value="' + value + '"><span><b>' + name +
-    '</b>' + about + '</span></label>';
+    '</b><small>' + about + '</small></span></label>';
 }
 
 // Whether the watch has a colour screen, or true if the phone can't tell
@@ -713,9 +713,9 @@ function make() {
   var html = '<!doctype html><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>:root{color-scheme:light dark;--bg:#fff;--text:#222;--soft:#555;--line:#bbb;' +
-    '--button:#f2f2f2;--good:#1b6e20;--bad:#b00020;--open:#0055aa}' +
+    '--button:#f2f2f2;--bad:#b00020;--open:#0055aa}' +
     '@media (prefers-color-scheme:dark){:root{--bg:#121212;--text:#eee;--soft:#aaa;--line:#555;' +
-    '--button:#2a2a2a;--good:#81c784;--bad:#ff8a95;--open:#5599ff}}' +
+    '--button:#2a2a2a;--bad:#ff8a95;--open:#5599ff}}' +
     'body{font:16px sans-serif;padding:12px 12px 110px;margin:0;color:var(--text);background:var(--bg)}' +
     'h2{margin:36px 0 8px}h2:first-of-type{margin-top:0}[hidden]{display:none!important}' +
     'textarea,select,input{font:16px sans-serif;box-sizing:border-box;padding:8px;' +
@@ -726,7 +726,6 @@ function make() {
     '.chosen{border-color:var(--open)}' +
     '.method input{flex:none;width:22px;height:22px;margin:0 10px 0 0}' +
     '.method small{display:block;margin-top:4px;color:var(--soft);font-size:14px}' +
-    '.method .good{color:var(--good);font-weight:bold}' +
     'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
     'border-radius:6px;background:var(--button);color:var(--text)}' +
     '#tabs{display:flex;margin-bottom:20px;border-bottom:1px solid var(--line)}' +
@@ -799,21 +798,19 @@ function make() {
     '</details>' +
 
     '<h2>When you add a spend</h2>' +
-    '<p class="soft">After the amount, the watch asks for:</p>' +
-    methodChoice('category', 'Category',
-      '<small class="good">\u2713 Works the same without your phone</small>') +
-    methodChoice('where', 'Where, then guess category',
-      '<small>Pick a shop or say one.</small>' +
-      '<small><b>Without your phone:</b> pick one of your usual shops or skip, then pick the category yourself.</small>') +
-    checkbox('what', settings.WHAT_KEY, 'Ask what I bought') +
+    methodChoice('category', 'Record categories only', 'After the amount, the watch asks for the category.') +
+    methodChoice('where', 'Record full spend details',
+      'After the amount, the watch asks where and what, then works out the category.') +
     checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
     '<details><summary>What these do</summary>' +
-    '<p><b>Without your phone</b>, the watch keeps up to 30 spends and sends them the next time you open the app with the phone connected.</p>' +
+    '<p><b>Without your phone</b>, the watch keeps up to 30 spends and sends them the next time you open the app with the phone connected. ' +
+    '<b>Record categories only</b> works the same as usual. <b>Record full spend details</b> lets you pick one of your usual shops or skip, ' +
+    'then asks for the category.</p>' +
     '<p>Splitting asks how many ways to split each spend, from Personal (just you) and Joint (two) up ' +
     'to Ten ways. When it is off, new spends are Personal.</p>' +
-    '<p><b>Where, then guess category</b> starts with a list of your most used shops, or you can say one. ' +
+    '<p><b>Record full spend details</b> starts with a list of your most used shops, or you can say one. ' +
     'If it sounds like a shop you have used before, the watch asks if you meant that, and remembers. It also checks before adding a new shop. ' +
-    'If asking what you bought is turned on, it lists what you usually buy there, with the most common first. ' +
+    'Then it lists what you usually buy there, with the most common first. ' +
     'The category is the one you used there before, and the watch only asks when it isn\'t sure.</p>' +
     '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
     'internet to turn it into text.</p></details>' +
