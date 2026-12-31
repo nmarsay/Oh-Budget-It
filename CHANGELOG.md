@@ -8,6 +8,7 @@
 - Choose from 20 currencies in the settings, under Input. Amounts aren't converted. Yen, won and rupees are in whole numbers, up to 999,999.
 - Choose between Record categories only and Record full spend details in the settings, under Input. Full details asks where and what before the category. The watch starts with a list of your most used shops, or you can say one. If it sounds like a shop you have used before, it asks if you meant that and remembers the answer, and it checks before adding a new shop. The category is the one you used there before, so it only asks when it isn't sure. For what, the watch lists what you usually buy at that shop, with the most common first. This replaces the settings that asked where and what after the category.
 - The watch no longer asks for a spoken answer if the phone disconnects while the app is open.
+- The graphs are big buttons in the settings, under Display, with a short description of each.
 
 ## 2.8.0
 
