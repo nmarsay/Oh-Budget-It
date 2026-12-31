@@ -193,17 +193,16 @@ function drawGraph(canvas, watch, kind, b, money, view) {
       wedge(c.colour, before / whole, (before + c.spent) / whole);
       before += c.spent;
     });
-    if (view.slice) {
-      // The others are half as deep. This one is wide enough to see, however little was spent.
-      var at = slices.indexOf(view.slice), start = 0;
-      for (var i = 0; i < at; i++) start += slices[i].spent / whole;
-      wedge(WHITE, 0, sum / whole, half);
-      var stop = Math.min(1, Math.max(start + view.slice.spent / whole, start + 1 / 120));
-      wedge(view.slice.colour, Math.min(start, stop - 1 / 120), stop);
-    }
   } else if (on.target) drawRing();
   circle(x0, y0, inner, middle);
   if (view.slice) {
+    // It reaches further in than the others, and is wide enough to see, however little was spent
+    var at = slices.indexOf(view.slice), start = 0;
+    for (var i = 0; i < at; i++) start += slices[i].spent / whole;
+    var stop = Math.min(1, Math.max(start + view.slice.spent / whole, start + 1 / 120));
+    wedge(view.slice.colour, Math.min(start, stop - 1 / 120), stop);
+    inner *= 0.86;
+    circle(x0, y0, inner, WHITE);
     var picked = view.slice, words = [picked.name, money(picked.spent) + ' spent'];
     if (!picked.gone) words.push(picked.target ? Math.floor(100 * picked.spent / picked.target) + '% of target' : 'No target');
     lines(words);
