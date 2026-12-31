@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add a spend from any day in the last month, at the top of the Spends tab in the settings.
+
 ## 3.0.0
 
 - A new Spends tab in the settings lists your spends from the last month, under days that open and close. Tap one to change its cost, split, category, date, where or what, or to delete it.
