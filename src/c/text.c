@@ -153,43 +153,6 @@ void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
   }
 }
 
-// A small triangle, with its point this far below the middle, or above it if this is negative
-static void draw_arrow(GContext *ctx, GPoint middle, int down) {
-  int back = down > 0 ? -1 : 1;
-  for (int i = 0; i < 6; i++) {
-    int y = middle.y + down + back * i;
-    graphics_draw_line(ctx, GPoint(middle.x - i, y), GPoint(middle.x + i, y));
-  }
-}
-void text_draw_key(GContext *ctx, GPoint middle, int radius, const char *heading,
-                   const KeyRow *rows, int count, bool above, bool below) {
-  Font font = g_sizes->title;
-  int edge = line_down(count, count + 1, font);
-  int dot = font.height / 4, indent = 3 * dot;
-  int half = radius - curve_inset(radius, edge + font.height / 2);
-  font = fit_name(font, (Space){.width = 2 * half - indent});
-  edge = line_down(count, count + 1, font);
-  graphics_context_set_text_color(ctx, GColorBlack);
-  draw_line(ctx, middle, radius, -edge, heading,
-            fit_bold(font, heading, (Space){.radius = radius, .from_middle = edge}));
-  // Every name starts in the same place, so that they stay in line as they scroll
-  int left = middle.x - (indent + text_width(WIDE_NAME, font)) / 2;
-  for (int i = 0; i < count; i++) {
-    int y = middle.y + line_down(i + 1, count + 1, font);
-    graphics_context_set_fill_color(ctx, rows[i].color);
-    graphics_fill_circle(ctx, GPoint(left + dot, y), dot);
-    graphics_draw_text(ctx, rows[i].name, fonts_get_system_font(font.key),
-                       GRect(left + indent, text_top(y, font), middle.x + half - left - indent,
-                             font.height * 3 / 2),
-                       GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-  }
-  graphics_context_set_stroke_color(ctx, GColorBlack);
-  graphics_context_set_stroke_width(ctx, 1);
-  int arrow = edge + font.height / 2 + 10;
-  if (above) draw_arrow(ctx, middle, -arrow);
-  if (below) draw_arrow(ctx, middle, arrow);
-}
-
 TextLayer *text_hint_line(Layer *root, int from_middle, const char *text) {
   GSize size = layer_get_bounds(root).size;
   Space space = {.width = size.w, .radius = PBL_IF_ROUND_ELSE(size.w / 2, 0),

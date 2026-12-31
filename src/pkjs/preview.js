@@ -6,8 +6,8 @@
 // number from TotalGraph in src/c/settings.h. b has the target, what has been spent, the day and
 // how many days there are, what had been spent by each day (byDay), and the categories (cats).
 // money writes an amount, to the nearest pound if its second argument is true. view is what Up and
-// Down have got to: the category with its own graph (cat), the slice picked on the budget donut
-// (slice), or how many names the spending donut has gone past (from). It is empty for the total.
+// Down have got to: the category with its own graph (cat), or the slice picked on a donut
+// (slice). It is empty for the total.
 function drawGraph(canvas, watch, kind, b, money, view) {
   var ctx = canvas.getContext('2d'), w = watch.w, h = watch.h, round = watch.round, colour = watch.colour;
   var shown = canvas.clientHeight || 160, dots = window.devicePixelRatio || 1, big = w >= 200;
@@ -107,33 +107,6 @@ function drawGraph(canvas, watch, kind, b, money, view) {
     setFont(size, true);
     texts.forEach(function (text, i) { write(text, x0, place(i, size)); });
   }
-  function drawKey(slices) {
-    var most = slices.slice().sort(function (a, b) { return b.spent - a.spent; }), from = view.from || 0, rows = most.slice(from, from + 3);
-    var count = rows.length + 1, size = title, dot, left;
-    function place(i) { return y0 + (2 * i - (count - 1)) * size * 0.6; }
-    size = fit('Takeaways', size, true, function (size) {
-      return across(inner, y0 + (count - 1) * size * 0.6, size) - 3 * size / 4;
-    });
-    dot = size / 4;
-    left = x0 - (3 * dot + ctx.measureText('Takeaways').width) / 2;
-    rows.forEach(function (row, i) {
-      circle(left + dot, place(i + 1), dot, row.colour);
-      write(row.name, left + 3 * dot, place(i + 1), 'left');
-    });
-    var heading = money(b.spent) + ' spent', y = place(0);
-    fit(heading, size, true, function (size) { return across(inner, y, size); });
-    write(heading, x0, y);
-    function arrow(way) {
-      var tip = y0 + way * (place(count - 1) - y0 + size / 2 + 10);
-      ctx.beginPath();
-      ctx.moveTo(x0, tip);
-      ctx.lineTo(x0 - 6, tip - way * 6);
-      ctx.lineTo(x0 + 6, tip - way * 6);
-      ctx.fill();
-    }
-    if (from) arrow(-1);
-    if (most.length > from + 3) arrow(1);
-  }
 
   function drawLines() {
     var small = big ? 18 : 14, nameY = round ? h * 0.16 : title * 2 / 3;
@@ -204,10 +177,11 @@ function drawGraph(canvas, watch, kind, b, money, view) {
     inner *= 0.86;
     circle(x0, y0, inner, WHITE);
     var picked = view.slice, words = [picked.name, money(picked.spent) + ' spent'];
-    if (!picked.gone) words.push(picked.target ? Math.floor(100 * picked.spent / picked.target) + '% of target' : 'No target');
+    var percent = Math.round(100 * picked.spent / sum);
+    if (kind === 2) words.push(percent ? percent + '% of total' : 'Under 1%');
+    else if (!picked.gone) words.push(picked.target ? Math.floor(100 * picked.spent / picked.target) + '% of target' : 'No target');
     lines(words);
-  } else if (kind === 2 && slices.length) drawKey(slices);
-  else if (kind === 2) lines(['Total', money(b.spent) + ' spent']);
+  } else if (kind === 2) lines(['Total', money(b.spent) + ' spent']);
   else if (!on.target) lines([name, money(on.spent) + ' spent', 'No target']);
   else if (on.spent > on.target) {
     lines([name, 'is ' + money(on.spent - on.target) + ' over', 'the budget of', money(on.target)]);

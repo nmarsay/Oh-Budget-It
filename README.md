@@ -93,7 +93,7 @@ To leave out the categories with no target, turn that on in the app's settings, 
 The total can also be a donut, with a slice in each category's colour and no marks. Choose it in the app's settings, under Display:
 
 - **Donut of my budget:** the whole ring is the target, and light grey is what is left. When you go over the target, the slices fill the ring. It starts with all the slices and your total. Down goes clockwise round the slices one at a time, and Up goes back, to show each one's name, what you have spent, and how much of its target that is. That slice reaches further in than the others.
-- **Donut of my spending:** the whole ring is what you have spent. The middle names the categories, with the most spent first. Up and Down scroll the names.
+- **Donut of my spending:** the whole ring is what you have spent. Up and Down go round the slices in the same way, to show each one's name, what you have spent, and how much of the total that is.
 
 With a donut, Up and Down don't go to the graphs for each category. Choose the progress ring or line chart to have those.
 
