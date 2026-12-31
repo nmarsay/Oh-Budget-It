@@ -20,7 +20,7 @@ To correct a spend from the last month, choose Spends in the settings, open its 
 
 For spends that repeat, such as rent, use **Add recurring spend** below that list. Each needs a Where, a cost, a category, how often it repeats and its next date, and can be split. The phone adds it, dated the day it was due, the first time you open the app on the watch with the phone connected after that, and catches up on any it missed. One on the 31st uses the last day of shorter months. Changing or deleting a recurring spend leaves the ones it has already added. Undo last only covers spends from the watch, so delete an added one in the Spends tab.
 
-To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets, the pay day and recurring spends stay.
+To erase every spend, use **Delete all spending history** in the settings, under Export. It asks first, and it can't be undone. Categories, targets, the pay day, recurring spends and the names you have added or corrected stay.
 
 ## Full spend details
 
@@ -32,9 +32,11 @@ The settings, under Input, have two ways to add a spend. **Record categories onl
 - **New shops** are checked with you before they are added.
 - **What** is a list of up to 5 things from your last 30 spends at that shop. It opens on the most common, with **Say it** and **Skip** after them. A shop with none gets the usual question.
 - **The category** comes from your last 5 spends at that shop, or from the ones for the same thing if you say what. If they all agree, it is filled in. If not, the list opens on the likeliest one.
-- **Undo last** makes the phone ask for the category the next time you use that shop, and forget the names it learnt for it.
+- **Corrections:** the settings list every where and what, under Input. Change one, and your past spends change with it. The phone remembers what it was, so if the watch hears it that way again it still saves your version. Changing one to a name you already have joins the two.
+- **Added names** can be put in the same lists before you use them. On the watch they come after the ones you use most, if there is room.
+- **Undo last** makes the phone ask for the category the next time you use that shop, and forget the names it learnt for it. It keeps the corrections you made in the settings.
 
-The phone does all of this in `src/pkjs/shops.js`, using the spends it already has. To make it ask about more or fewer names, change `LIKE`.
+The phone does all of this in `src/pkjs/shops.js`, using the spends it already has and the names from the settings. To make it ask about more or fewer names, change `LIKE`.
 
 The watch's own voice service turns speech into text, and the phone app sends the recording over the internet to do that. Answers can be up to 63 letters. Without the phone you can still pick from the list or skip, and the watch asks for the category.
 
