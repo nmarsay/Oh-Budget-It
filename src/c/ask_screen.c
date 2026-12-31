@@ -1,8 +1,6 @@
 #include "ask_screen.h"
 #include "new_spend.h"
 #include "screens.h"
-#include "settings.h"
-#include "storage_keys.h"
 #include "text.h"
 
 static Window *s_window;
@@ -36,7 +34,7 @@ static bool can_listen(void) {
 
 void ask_screen_start(void (*done)(void)) {
   s_done = done;
-  if (setting_is_on(KEY_ASK_WHAT) && can_listen()) window_stack_push(s_window, true);
+  if (can_listen()) window_stack_push(s_window, true);
   else s_done();
 }
 bool ask_screen_listen(char *answer, void (*heard_it)(void)) {
