@@ -142,7 +142,7 @@ static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   ring_mark(ctx, bounds, today, RING_FULL, PBL_IF_COLOR_ELSE(5, 3), GColorBlack);
 }
 
-// The slice that the budget donut is showing at its full depth, or -1 for all of them
+// The slice that is picked on the budget donut, or -1 for the total
 static int picked_slice(void) {
   int slices[MAX_CATS + 1];
   if (s_total != TOTAL_BUDGET_DONUT || s_place < 1 || s_place > find_slices(slices)) return -1;
@@ -151,7 +151,7 @@ static int picked_slice(void) {
 
 // Shows the slices up to an angle, so that they can fill the ring one after another
 static void draw_donut(GContext *ctx, GRect bounds, int shown) {
-  int whole = donut_whole(), before = 0, picked = picked_slice(), picked_from = 0, picked_to = 0;
+  int whole = donut_whole(), before = 0;
   ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
   for (int i = 0; i <= cats_count(); i++) {
     int from = donut_angle(before, whole);
@@ -159,23 +159,19 @@ static void draw_donut(GContext *ctx, GRect bounds, int shown) {
     int to = donut_angle(before, whole);
     if (to > shown) to = shown;
     ring_fill(ctx, bounds, slice_color(i), from, to);
-    if (i == picked) {
-      picked_from = from;
-      picked_to = to;
-    }
   }
+}
+// Makes the picked slice reach further in than the others
+static void draw_picked(GContext *ctx, GRect bounds) {
+  int whole = donut_whole(), before = 0, picked = picked_slice();
   if (picked < 0) return;
-  // The others are half as deep, with white inside them, like the green and red on a ring
-  int end = donut_angle(before, whole);
-  if (end > shown) end = shown;
-  // Stop short of the last slice if it is the one picked, or a thin white line shows after it
-  if (picked_to == end && end < TRIG_MAX_ANGLE) end = picked_from;
-  ring_fill_inner_half(ctx, bounds, GColorWhite, 0, end);
+  for (int i = 0; i < picked; i++) before += slice_spent(i);
+  int from = donut_angle(before, whole), to = donut_angle(before + slice_spent(picked), whole);
   // Wide enough to see, however little was spent
-  if (picked_to < picked_from + THINNEST) picked_to = picked_from + THINNEST;
-  if (picked_to > TRIG_MAX_ANGLE) picked_to = TRIG_MAX_ANGLE;
-  if (picked_from > picked_to - THINNEST) picked_from = picked_to - THINNEST;
-  ring_fill(ctx, bounds, slice_color(picked), picked_from, picked_to);
+  if (to < from + THINNEST) to = from + THINNEST;
+  if (to > TRIG_MAX_ANGLE) to = TRIG_MAX_ANGLE;
+  if (from > to - THINNEST) from = to - THINNEST;
+  ring_fill_deep(ctx, bounds, slice_color(picked), from, to);
 }
 
 // The middle is the category's colour, or white for the total and on black and white watches
@@ -252,8 +248,9 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
     money_write(cost, target);
     snprintf(second, sizeof(second), "of %s", cost);
   }
-  text_draw_lines(ctx, grect_center_point(&bounds), ring_inner_radius(bounds), text_color(number),
-                  lines, count);
+  text_draw_lines(ctx, grect_center_point(&bounds),
+                  picked >= 0 ? ring_deep_radius(bounds) : ring_inner_radius(bounds),
+                  text_color(number), lines, count);
 }
 
 static GColor line_color(int line) {
@@ -274,6 +271,7 @@ static void draw(Layer *layer, GContext *ctx) {
     else if (has_target(line)) draw_ring(ctx, bounds, line, spent);
     else ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
     ring_fill_middle(ctx, bounds, middle_color(line));
+    if (is_donut(line)) draw_picked(ctx, bounds);
   }
   if (PBL_IF_ROUND_ELSE(graph->moving, false)) ring_cut_corners(ctx, bounds, BEHIND);
   if (!is_line) draw_text(ctx, bounds, line);

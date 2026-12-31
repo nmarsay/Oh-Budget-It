@@ -8,6 +8,8 @@ int ring_inner_radius(GRect bounds) {
   return PBL_IF_ROUND_ELSE(bounds.size.h * 102 / 260, bounds.size.h * 375 / 1000);
 }
 
+int ring_deep_radius(GRect bounds) { return ring_inner_radius(bounds) * 86 / 100; }
+
 // How far the corners are from the middle
 static int outer_radius(GRect bounds) {
   const int PADDING = 1;
@@ -48,6 +50,12 @@ void ring_cut_corners(GContext *ctx, GRect bounds, GColor color) {
 void ring_fill_middle(GContext *ctx, GRect bounds, GColor color) {
   graphics_context_set_fill_color(ctx, color);
   graphics_fill_circle(ctx, grect_center_point(&bounds), ring_inner_radius(bounds));
+}
+
+void ring_fill_deep(GContext *ctx, GRect bounds, GColor color, int from, int to) {
+  ring_fill(ctx, bounds, color, from, to);
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_fill_circle(ctx, grect_center_point(&bounds), ring_deep_radius(bounds));
 }
 
 static GPoint point_at(GRect bounds, int radius, int angle) {
