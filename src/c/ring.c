@@ -9,6 +9,7 @@ int ring_inner_radius(GRect bounds) {
 }
 
 int ring_deep_radius(GRect bounds) { return ring_inner_radius(bounds) * 86 / 100; }
+int ring_double_radius(GRect bounds) { return 2 * ring_inner_radius(bounds) - bounds.size.w / 2; }
 
 // How far the corners are from the middle
 static int outer_radius(GRect bounds) {
@@ -52,10 +53,10 @@ void ring_fill_middle(GContext *ctx, GRect bounds, GColor color) {
   graphics_fill_circle(ctx, grect_center_point(&bounds), ring_inner_radius(bounds));
 }
 
-void ring_fill_deep(GContext *ctx, GRect bounds, GColor color, int from, int to) {
+void ring_fill_deep(GContext *ctx, GRect bounds, int radius, GColor color, int from, int to) {
   ring_fill(ctx, bounds, color, from, to);
   graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_circle(ctx, grect_center_point(&bounds), ring_deep_radius(bounds));
+  graphics_fill_circle(ctx, grect_center_point(&bounds), radius);
 }
 
 static GPoint point_at(GRect bounds, int radius, int angle) {
@@ -64,18 +65,6 @@ static GPoint point_at(GRect bounds, int radius, int angle) {
                 middle.y - cos_lookup(angle) * radius / TRIG_MAX_RATIO);
 }
 
-void ring_fill_inner_half(GContext *ctx, GRect bounds, GColor color, int from, int to) {
-  if (from >= to) return;
-  int radius = half_radius(bounds);
-  graphics_context_set_fill_color(ctx, color);
-  if (from <= 0 && to >= TRIG_MAX_ANGLE) {
-    graphics_fill_circle(ctx, grect_center_point(&bounds), radius);
-    return;
-  }
-  // About a pixel further, or a thin line of the colour under it shows at the end
-  to += TRIG_MAX_ANGLE / 800;
-  graphics_fill_radial(ctx, square_around(bounds, radius), GOvalScaleModeFillCircle, radius, from, to);
-}
 void ring_mark(GContext *ctx, GRect bounds, int angle, RingDepth depth, int width, GColor color) {
   int from = depth == RING_HALF ? half_radius(bounds) : ring_inner_radius(bounds);
   graphics_context_set_stroke_color(ctx, color);

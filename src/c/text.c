@@ -137,7 +137,7 @@ void text_draw_across(GContext *ctx, GRect bounds, int y, const char *text, Font
 static int line_down(int line, int count, Font font) {
   return (2 * line - (count - 1)) * font.height * 6 / 5 / 2;
 }
-void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
+void text_draw_lines(GContext *ctx, GPoint middle, int radius,
                      const char *const *lines, int count) {
   Font font = g_sizes->title;
   for (int i = 1; i < count; i++) {
@@ -146,7 +146,7 @@ void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
   }
   int name_down = line_down(0, count, font);
   Font name_font = fit_name(font, (Space){.radius = radius, .from_middle = abs(name_down)});
-  graphics_context_set_text_color(ctx, color);
+  graphics_context_set_text_color(ctx, GColorBlack);
   draw_line(ctx, middle, radius, name_down, lines[0], name_font);
   for (int i = 1; i < count; i++) {
     draw_line(ctx, middle, radius, line_down(i, count, font), lines[i], font);

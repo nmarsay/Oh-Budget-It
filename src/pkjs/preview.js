@@ -18,9 +18,10 @@ function drawGraph(canvas, watch, kind, b, money, view) {
   var x0 = w / 2, y0 = h / 2, on = view.cat || b, name = view.cat ? view.cat.name : 'Total';
   // How bright each part of a colour is, as in cats_text_color() in src/c/settings.c
   function light(place) { return { 0: 0, 5: 1, A: 4, F: 11 }[view.cat.colour.charAt(place).toUpperCase()]; }
-  var middle = colour && view.cat ? view.cat.colour : WHITE;
-  var ink = middle === WHITE || 2 * light(1) + 7 * light(3) + light(5) >= 20 ? BLACK : WHITE;
+  var own = !colour ? BLACK : view.cat ? view.cat.colour : GREY;
+  var onOwn = colour && view.cat && 2 * light(1) + 7 * light(3) + light(5) >= 20 ? BLACK : WHITE;
   var inner = round ? h * 102 / 260 : h * 0.375, outer = Math.sqrt(w * w + h * h) / 2 + 1;
+  var normal = inner, deep = inner - (w / 2 - inner);
   var half = (inner + w / 2) / 2, title = big ? 28 : 24, hint = big ? 24 : 18;
 
   if (round) {
@@ -65,7 +66,7 @@ function drawGraph(canvas, watch, kind, b, money, view) {
     return size;
   }
   function write(text, x, y, align) {
-    ctx.fillStyle = ink;
+    ctx.fillStyle = BLACK;
     ctx.textAlign = align || 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, x, y);
@@ -88,15 +89,18 @@ function drawGraph(canvas, watch, kind, b, money, view) {
     var today = b.day / b.days, spent = Math.max(0, Math.min(2, on.spent / on.target));
     if (spent < today) wedge(colour ? '#0f0' : WHITE, 0, today);
     else wedge(colour ? '#f00' : BLACK, 0, spent);
-    if (colour || spent < today) wedge(WHITE, 0, Math.max(today, spent), half);
     var end = colour ? Math.min(spent, today) : spent, past = colour ? Math.max(0, spent - 1) : 0;
-    wedge(colour && view.cat ? middle : GREY, past, end);
+    // What has been spent reaches further in
+    circle(x0, y0, inner, WHITE);
+    wedge(own, past, end);
+    inner = deep;
+    circle(x0, y0, inner, WHITE);
     for (var day = 0; day < b.days; day++) {
       var at = day / b.days;
-      mark(at, half, big ? 2 : 1, at >= past && at < end ? (colour && view.cat ? ink : WHITE) : BLACK);
+      mark(at, half, big ? 2 : 1, at >= past && at < end ? onOwn : BLACK);
     }
-    if (!colour) mark(today, inner, 7, WHITE);
-    mark(today, inner, colour ? 5 : 3, BLACK);
+    if (!colour) mark(today, normal, 7, WHITE);
+    mark(today, normal, colour ? 5 : 3, BLACK);
   }
   function lines(texts) {
     var size = title;
@@ -144,15 +148,14 @@ function drawGraph(canvas, watch, kind, b, money, view) {
     line([[left, top - 4], [left, bottom], [right, bottom]], big ? 2 : 1, BLACK);
     if (on.target) line([[left, bottom], [right, yOf(on.target)]], big ? 3 : 1, GREY, [8, 6]);
     var points = on.byDay.map(function (spent, day) { return [xOf(day), yOf(spent)]; });
-    var end = points[points.length - 1], own = !colour ? BLACK : view.cat ? view.cat.colour : '#0000AA';
+    var end = points[points.length - 1], pen = colour && !view.cat ? '#0000AA' : own;
     line(points, big ? 7 : 5, BLACK);
     circle(end[0], end[1], big ? 7 : 5, BLACK);
-    line(points, big ? 5 : 3, own);
-    circle(end[0], end[1], big ? 5 : 3, own);
+    line(points, big ? 5 : 3, pen);
+    circle(end[0], end[1], big ? 5 : 3, pen);
   }
 
   if (kind === 3) {
-    ink = BLACK;  // its middle is always white
     drawLines();
     return;
   }
@@ -167,7 +170,7 @@ function drawGraph(canvas, watch, kind, b, money, view) {
       before += c.spent;
     });
   } else if (on.target) drawRing();
-  circle(x0, y0, inner, middle);
+  circle(x0, y0, inner, WHITE);
   if (view.slice) {
     // It reaches further in than the others, and is wide enough to see, however little was spent
     var at = slices.indexOf(view.slice), start = 0;
