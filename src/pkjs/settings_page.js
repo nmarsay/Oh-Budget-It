@@ -255,7 +255,7 @@ function pageScript(data, phone, view) {
   }
 
   // The spends, with the changes made to them on this page. old is how each one was. row is only
-  // there when a different category has been picked.
+  // there when a different category has been picked. fresh is for ones added on this page.
   var history = data.spends.map(function (s) {
     var old = { t: s[1], p: s[2], n: s[3], c: s[4], where: s[5], what: s[6] };
     return { id: s[0], auto: s[7], old: old, t: old.t, cost: plain(old.p), n: old.n,
@@ -271,10 +271,18 @@ function pageScript(data, phone, view) {
     return s.row || rows().filter(function (row) { return row.was && row.was === s.old.c; })[0];
   }
   function catName(s) { return catRow(s) && nameOf(catRow(s)) || s.old.c; }
+  // One that was added but not filled in
+  function blank(s) { return s.fresh && !s.cost.trim() && !s.where.trim() && !s.what.trim(); }
   // What is different about a spend, or nothing
   function change(s) {
+    if (blank(s)) return null;
     if (s.gone) return { id: s.id, gone: true };
     var now = { t: s.t, p: cost(s), n: s.n, where: s.where.trim(), what: s.what.trim() };
+    if (s.fresh) {
+      now.fresh = true;
+      now.c = catName(s);
+      return now;
+    }
     var different = {};
     Object.keys(now).forEach(function (part) { if (now[part] !== s.old[part]) different[part] = now[part]; });
     if (s.row) different.c = catName(s);
@@ -289,7 +297,9 @@ function pageScript(data, phone, view) {
   function spendProblem(s) {
     if (s.gone || !change(s)) return '';
     if (costProblem(s)) return costProblem(s);
+    if (!catName(s)) return 'Choose a category for the spend.';
     if (!s.t) return 'Choose the date of the spend.';
+    if (s.fresh && s.t < data.month) return 'The date should be in the last month.';
     return new Date(s.t * 1000).setHours(0, 0, 0, 0) > Date.now() ? 'The date can\'t be after today.' : '';
   }
   function two(n) { return (n < 10 ? '0' : '') + n; }
@@ -336,6 +346,7 @@ function pageScript(data, phone, view) {
     box.textContent = '';
     dayTotals = {};
     if (opened && !opened.every) openDays[dayOf(opened)] = true;
+    history = history.filter(function (s) { return s === opened || !blank(s); });
     history.sort(function (a, b) { return (b.t || 0) - (a.t || 0) || b.id - a.id; });
     history.forEach(function (s) {
       if (s.old.t < data.month) return;
@@ -390,7 +401,7 @@ function pageScript(data, phone, view) {
     var place = rows().indexOf(catRow(s));
     var dot = make('span', 'dot'), about = make('span', 'about');
     dot.style.background = '#' + (data.colours[place] || '555555');
-    about.appendChild(make('span', '', s.every ? s.where || 'New recurring spend' : catName(s)));
+    about.appendChild(make('span', '', s.every ? s.where || 'New recurring spend' : catName(s) || 'New spend'));
     var details = s.every ? [catName(s), s.what] : [s.where, s.what];
     if (s.n > 1) details.push(data.splits[s.n - 1] + ', ' + pounds(cost(s)) + ' in all');
     if (s.every) {
@@ -398,7 +409,7 @@ function pageScript(data, phone, view) {
       details.unshift(everyName(s), s.next && 'next ' + dayName(new Date(next[0], next[1] - 1, next[2])));
     } else {
       if (s.auto) details.unshift('Recurring');
-      if (change(s)) details.unshift('Changed');
+      if (change(s)) details.unshift(s.fresh ? 'New' : 'Changed');
     }
     if (s.gone) details = ['Deleted. Tap to put it back.'];
     about.appendChild(make('small', '', details.filter(Boolean).join(' \u00b7 ')));
@@ -462,6 +473,7 @@ function pageScript(data, phone, view) {
       field('Next date', date, s.next, 'wide', function (value) { s.next = value; });
     } else {
       date.max = today;
+      if (s.fresh) date.min = forInput(new Date(data.month * 1000));
       field('Date', date, s.t ? forInput(new Date(s.t * 1000)) : '', 'wide', function (value) {
         var part = value.split('-'), old = new Date(s.old.t * 1000);
         // It keeps its time of day
@@ -478,6 +490,7 @@ function pageScript(data, phone, view) {
       s.gone = true;
       // One that was never saved just goes
       recurring = recurring.filter(function (r) { return r !== s || r.old.date; });
+      history = history.filter(function (other) { return other !== s || !s.fresh; });
       opened = null;
       drawSpends();
       update();
@@ -785,6 +798,15 @@ function pageScript(data, phone, view) {
     update();
     row.name.focus();
   };
+  // It starts as one from now, so it is at the top of the list
+  el('addSpend').onclick = function () {
+    var now = Math.floor(Date.now() / 1000);
+    opened = { fresh: true, id: now, old: { t: now, c: '' }, t: now, cost: '', n: 1, where: '', what: '' };
+    history.push(opened);
+    drawSpends();
+    update();
+    el('spends').scrollIntoView();
+  };
   el('addRecurring').onclick = function () {
     opened = recurringSpend({ what: '', c: '', n: 1, where: '', every: 'month' });
     recurring.push(opened);
@@ -1005,7 +1027,7 @@ function content() {
     '<p id="currencyNote" class="soft" role="status"></p>' +
     '</section>' +
 
-    '<section id="partSpends" hidden><h2>The last month</h2>' +
+    '<section id="partSpends" hidden><h2>The last month</h2><button id="addSpend">Add a spend</button>' +
     '<p class="soft">Tap a day to open it, then a spend to change or delete it. The amounts are your share.</p>' +
     '<div id="spends"></div>' +
     '<h2>Recurring spends</h2><p class="soft">These are added for you when they are due.</p>' +

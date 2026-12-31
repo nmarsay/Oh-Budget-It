@@ -1,7 +1,7 @@
 // The full list of spends, which is kept on the phone, and the CSV made from it.
 // Each has t (when, in seconds), p (pence), c (category), n (how many ways it is split),
 // where and what. One that was moved to another date also has an id: the time it had at first,
-// which is how the watch knows it. auto marks the ones added by recurring.js.
+// which is how the watch knows it. For one added in the settings, that is when it was saved. auto marks the ones added by recurring.js.
 
 var currency = require('./currency');
 
@@ -54,7 +54,7 @@ function remove(time) {
   return gone;
 }
 // Makes the changes from the settings page. Each has the id of a spend, then gone if it was
-// deleted, or just the parts that are different.
+// deleted, or just the parts that are different. New ones have fresh and all the parts.
 function edit(changes) {
   var found = {};
   changes.forEach(function (change) { found[change.id] = change; });
@@ -68,6 +68,14 @@ function edit(changes) {
     });
     return s;
   }));
+  var list = load(), time = Math.floor(Date.now() / 1000);
+  function taken(s) { return id(s) === time; }
+  changes.forEach(function (change) {
+    if (!change.fresh) return;
+    while (list.some(taken)) time++;  // a spend is known by its time
+    list.push({ id: time, t: change.t, p: change.p, c: change.c, n: change.n, where: change.where, what: change.what });
+  });
+  save(list);
 }
 
 // The same day some months ago, in seconds

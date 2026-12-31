@@ -16,6 +16,8 @@ If the phone isn't connected, the watch holds up to 30 spends, or undos, and sen
 
 To see your total, which counts only your share of split spends, and copy your spends as CSV, open the app's settings in the Pebble phone app and choose Export. The history is stored only on the phone, so removing the app may erase it.
 
+To add a spend from any day in the last month without the watch, choose Spends in the settings and tap **Add a spend**. It needs a cost, a category and a date, and starts on today. It is saved, and counted on the graphs, when you press Save changes. Undo last on the watch can remove it too.
+
 To correct a spend from the last month, choose Spends in the settings, open its day and tap it. Only today is open to start with, and each day shows its total. You can change its cost, split, category, date, where and what, or delete it. Nothing changes until you press Save changes, and until then you can put a deleted spend back. The graphs are updated when you save. The watch then forgets its own list for Undo last and gets the latest spend from the phone, so it needs the phone connected to undo spends from before that.
 
 For spends that repeat, such as rent, use **Add recurring spend** below that list. Each needs a Where, a cost, a category, how often it repeats and its next date, and can be split. The phone adds it, dated the day it was due, the first time you open the app on the watch with the phone connected after that, and catches up on any it missed. One on the 31st uses the last day of shorter months. Changing or deleting a recurring spend leaves the ones it has already added. Undo last only covers spends from the watch, so delete an added one in the Spends tab.
