@@ -21,7 +21,7 @@ function drawGraph(canvas, watch, kind, b, money, view) {
   var own = !colour ? BLACK : view.cat ? view.cat.colour : GREY;
   var onOwn = colour && view.cat && 2 * light(1) + 7 * light(3) + light(5) >= 20 ? BLACK : WHITE;
   var inner = round ? h * 102 / 260 : h * 0.375, outer = Math.sqrt(w * w + h * h) / 2 + 1;
-  var normal = inner, deep = inner - (w / 2 - inner);
+  var normal = inner, deep = on.spent > on.target ? inner * 0.86 : 2 * inner - w / 2;
   var half = (inner + w / 2) / 2, title = big ? 28 : 24, hint = big ? 24 : 18;
 
   if (round) {

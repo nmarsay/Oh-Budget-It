@@ -114,6 +114,12 @@ static GColor spent_mark_color(int line) {
   return PBL_IF_COLOR_ELSE(line ? cats_text_color(line - 1) : GColorWhite, GColorWhite);
 }
 
+// How far in the spent part of a ring reaches. It is less when over the target, as there is more to say.
+static int spent_radius(GRect bounds, int line) {
+  bool over = s_budget.lines[line].spent > s_budget.lines[line].target;
+  return over ? ring_deep_radius(bounds) : ring_double_radius(bounds);
+}
+
 static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   int days = budget_days(&s_budget);
   int today = TRIG_MAX_ANGLE * budget_day(&s_budget) / days;
@@ -124,7 +130,7 @@ static void draw_ring(GContext *ctx, GRect bounds, int line, int spent) {
   int spent_end = PBL_IF_COLOR_ELSE(spent < today ? spent : today, spent);
   // How far the red carries on. Black and white watches have no other colour to show this in.
   int past_start = PBL_IF_COLOR_ELSE(spent > TRIG_MAX_ANGLE ? spent - TRIG_MAX_ANGLE : 0, 0);
-  ring_fill_deep(ctx, bounds, ring_double_radius(bounds), spent_color(line), past_start, spent_end);
+  ring_fill_deep(ctx, bounds, spent_radius(bounds, line), spent_color(line), past_start, spent_end);
 
   for (int day = 0; day < days; day++) {
     int angle = TRIG_MAX_ANGLE * day / days;
@@ -215,7 +221,7 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
     snprintf(second, sizeof(second), "of %s", cost);
   }
   int radius = picked >= 0 ? ring_deep_radius(bounds) :
-               has_target(number) && !is_donut(number) ? ring_double_radius(bounds) : ring_inner_radius(bounds);
+               has_target(number) && !is_donut(number) ? spent_radius(bounds, number) : ring_inner_radius(bounds);
   text_draw_lines(ctx, grect_center_point(&bounds), radius, lines, count);
 }
 
