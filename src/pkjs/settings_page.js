@@ -451,8 +451,8 @@ function pageScript(data) {
   function settingsNow() {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
-    }), sort: el('sort').value, currency: el('currency').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
-      first: method() === 'where', split: el('split').checked,
+    }), sort: el('sort').value, currency: el('currency').value, pay: pay(), graph: picked('graph'), skip: el('skip').checked,
+      first: picked('method') === 'where', split: el('split').checked,
       spends: history.map(change).filter(Boolean), recurring: recurringNow() };
   }
   function showCurrency() {
@@ -460,16 +460,22 @@ function pageScript(data) {
     el('currencyNote').textContent = now.code === data.money.code ? '' :
       'Amounts aren\'t converted. When you save, ' + pounds(1234) + ' becomes ' + now.symbol + small + '.';
   }
-  // What the watch asks for after the amount: category, or where (and what, then the category if
-  // it isn't sure)
-  function method() { return document.querySelector('[name=method]:checked').value; }
-  function showMethod() {
-    document.querySelectorAll('[name=method]').forEach(function (choice) {
-      choice.parentNode.className = choice.checked ? 'method chosen' : 'method';
+  // The choices with a big button each. Their names are method, for what the watch asks for after
+  // the amount (category, or where first), and graph.
+  function picked(name) { return document.querySelector('[name=' + name + ']:checked').value; }
+  function setUpChoices(name, value) {
+    var choices = document.querySelectorAll('[name=' + name + ']');
+    function outline() {
+      choices.forEach(function (c) { c.parentNode.className = c.checked ? 'choice chosen' : 'choice'; });
+    }
+    choices.forEach(function (c) {
+      c.checked = c.value === String(value);
+      c.onchange = function () { outline(); showSkip(); showSave(); };
     });
+    outline();
   }
   // Only the progress ring has a graph for each category
-  function showSkip() { el('skip').parentNode.hidden = data.donuts && el('graph').value !== '0'; }
+  function showSkip() { el('skip').parentNode.hidden = data.donuts && picked('graph') !== '0'; }
   var saved;
   function showSave() {
     var changed = JSON.stringify(settingsNow()) !== saved;
@@ -523,7 +529,6 @@ function pageScript(data) {
     showSave();
   }
 
-  el('graph').value = data.graph;
   data.currencies.forEach(function (c) {
     var option = make('option', '', c.name + ' (' + c.symbol.trim() + ')');
     option.value = c.code;
@@ -542,15 +547,8 @@ function pageScript(data) {
   el('date').value = data.pay.date;
   el('pay').onchange = el('day').onchange = el('date').onchange = el('date').oninput = update;
   ['skip', 'split'].forEach(function (id) { el(id).onchange = showSave; });
-  document.querySelectorAll('[name=method]').forEach(function (choice) {
-    choice.checked = choice.value === data.method;
-    choice.onchange = function () {
-      showMethod();
-      showSave();
-    };
-  });
-  showMethod();
-  el('graph').onchange = function () { showSkip(); showSave(); };
+  setUpChoices('method', data.method);
+  setUpChoices('graph', data.graph);
   showSkip();
   data.cats.forEach(addRow);
   update();
@@ -667,8 +665,9 @@ function checkbox(id, key, text) {
     text + '</label>';
 }
 
-function methodChoice(value, name, about) {
-  return '<label class="method"><input type="radio" name="method" value="' + value + '"><span><b>' + name +
+// A big button for one of a set of choices, where group is the name of the set
+function choice(group, value, name, about) {
+  return '<label class="choice"><input type="radio" name="' + group + '" value="' + value + '"><span><b>' + name +
     '</b><small>' + about + '</small></span></label>';
 }
 
@@ -722,10 +721,10 @@ function make() {
     'border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text)}' +
     'textarea{width:100%}label{display:block;margin:16px 0 8px}' +
     'input[type=checkbox]{width:22px;height:22px;margin:0 10px 0 0;vertical-align:middle}' +
-    '.method{display:flex;margin:8px 0;padding:12px 10px;border:2px solid var(--line);border-radius:8px}' +
+    '.choice{display:flex;margin:8px 0;padding:12px 10px;border:2px solid var(--line);border-radius:8px}' +
     '.chosen{border-color:var(--open)}' +
-    '.method input{flex:none;width:22px;height:22px;margin:0 10px 0 0}' +
-    '.method small{display:block;margin-top:4px;color:var(--soft);font-size:14px}' +
+    '.choice input{flex:none;width:22px;height:22px;margin:0 10px 0 0}' +
+    '.choice small{display:block;margin-top:4px;color:var(--soft);font-size:14px}' +
     'button{font:16px sans-serif;padding:12px 16px;margin:8px 8px 8px 0;border:1px solid var(--line);' +
     'border-radius:6px;background:var(--button);color:var(--text)}' +
     '#tabs{display:flex;margin-bottom:20px;border-bottom:1px solid var(--line)}' +
@@ -798,8 +797,8 @@ function make() {
     '</details>' +
 
     '<h2>When you add a spend</h2>' +
-    methodChoice('category', 'Record categories only', 'After the amount, the watch asks for the category.') +
-    methodChoice('where', 'Record full spend details',
+    choice('method', 'category', 'Record categories only', 'After the amount, the watch asks for the category.') +
+    choice('method', 'where', 'Record full spend details',
       'After the amount, the watch asks where and what, then works out the category.') +
     checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
     '<details><summary>What these do</summary>' +
@@ -842,8 +841,9 @@ function make() {
     '<h2>Graphs on the watch</h2>' +
     // The donuts need colour, which leaves nothing to choose without it
     '<div' + (data.donuts ? '' : ' hidden') + '>' +
-    '<select id="graph" aria-label="Graph of the total"><option value="0">Progress ring</option>' +
-    '<option value="1">Donut of my budget</option><option value="2">Donut of my spending</option></select>' +
+    choice('graph', 0, 'Progress ring', 'What you have spent against your targets, with a ring for each category too.') +
+    choice('graph', 1, 'Donut of my budget', 'How much of your whole budget each category has used, and what is left.') +
+    choice('graph', 2, 'Donut of my spending', 'How what you have spent is shared between your categories.') +
     '<details><summary>What these show</summary>' +
     '<p><b>Progress ring:</b> what you have spent, against an even share of your targets for the days so far.</p>' +
     '<p><b>Donut of my budget:</b> the whole ring is all your targets. Each category you have spent in is a slice, ' +
