@@ -37,6 +37,9 @@ TextLayer *text_label(Layer *root, int middle, int lines, Font font);
 // font to the one they fit in.
 TextLayer *text_three_lines(Layer *root, const char *text, bool ends_in_name, Font *font);
 
+// Draws a centred line of text across the screen, with its letters centred on a height
+void text_draw_across(GContext *ctx, GRect bounds, int y, const char *text, Font font);
+
 // Draws some lines in the middle of a circle: a name, then the rest, which are all the same size.
 void text_draw_lines(GContext *ctx, GPoint middle, int radius, GColor color,
                      const char *const *lines, int count);

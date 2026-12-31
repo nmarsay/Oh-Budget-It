@@ -1,6 +1,8 @@
 #include "graph_screen.h"
 #include "currency.h"
 #include "budget.h"
+#include "days.h"
+#include "line_graph.h"
 #include "menus.h"
 #include "ring.h"
 #include "screens.h"
@@ -60,7 +62,7 @@ static int line_from(int line, int places) {
 
 // Only colours tell the slices apart, so black and white watches never draw a donut
 static bool is_donut(int line) {
-  return PBL_IF_COLOR_ELSE(line == 0 && s_known && s_total != TOTAL_PROGRESS, false);
+  return PBL_IF_COLOR_ELSE(line == 0 && s_known && (s_total == TOTAL_BUDGET_DONUT || s_total == TOTAL_SPENDING_DONUT), false);
 }
 
 // The donut has a slice for each category, then one for spends in categories that were removed.
@@ -97,6 +99,7 @@ static int donut_angle(int spent, int whole) {
 
 // More than a full turn when it is over the target, up to two
 static int spent_angle(int line) {
+  if (s_total == TOTAL_LINES) return TRIG_MAX_ANGLE;  // all of the line
   if (is_donut(line)) return donut_angle(slices_spent(), donut_whole());
   if (!has_target(line)) return 0;
   int target = s_budget.lines[line].target, spent = s_budget.lines[line].spent;
@@ -253,17 +256,27 @@ static void draw_text(GContext *ctx, GRect bounds, int number) {
                   lines, count);
 }
 
+static GColor line_color(int line) {
+  return PBL_IF_COLOR_ELSE(line ? cats_color(line - 1) : GColorDukeBlue, GColorBlack);
+}
+
 static void draw(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
   const Graph *graph = &s_graphs[layer == s_graphs[1].layer];
   int line = graph->line;
   int spent = line == s_line ? s_spent.now : spent_angle(line);
-  if (is_donut(line)) draw_donut(ctx, bounds, spent);
-  else if (has_target(line)) draw_ring(ctx, bounds, line, spent);
-  else ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
-  ring_fill_middle(ctx, bounds, middle_color(line));
+  bool is_line = s_known && s_total == TOTAL_LINES;
+  if (is_line) {
+    line_graph_draw(ctx, bounds, &s_budget, line, line ? cats_name(line - 1) : "Total",
+                    line_color(line), spent);
+  } else {
+    if (is_donut(line)) draw_donut(ctx, bounds, spent);
+    else if (has_target(line)) draw_ring(ctx, bounds, line, spent);
+    else ring_fill(ctx, bounds, RING_BLANK, 0, TRIG_MAX_ANGLE);
+    ring_fill_middle(ctx, bounds, middle_color(line));
+  }
   if (PBL_IF_ROUND_ELSE(graph->moving, false)) ring_cut_corners(ctx, bounds, BEHIND);
-  draw_text(ctx, bounds, line);
+  if (!is_line) draw_text(ctx, bounds, line);
 }
 
 // Puts the two graphs nearest the front of the wheel where they should be
@@ -339,6 +352,7 @@ static void clicks(void *ctx) {
 void graph_screen_refresh(void) {
   if (!s_graphs[0].layer) return;
   s_known = budget_load(&s_budget);
+  days_load();
   if (s_total != total_graph()) s_place = 0;
   s_total = total_graph();
   s_skipping = setting_is_on(KEY_SKIP_NO_TARGET);

@@ -86,12 +86,14 @@ The total compares all your spending with all your targets added together, so it
 
 To leave out the categories with no target, turn that on in the app's settings, under Display. Their spends still count in the total.
 
-The total can be a donut instead, with a slice in each category's colour and no marks. Choose it in the app's settings, under Display:
+**Line charts** can take the place of the rings, for the total and for each category. Choose them in the app's settings, under Display. The solid line is what you have spent, from one pay day to today, and the dashed line is an even share of the target for each day, so the aim is to stay below it. The top says how far you are from the dashed line today, to the nearest pound. The number beside the graph is the target. A category without a target has no dashed line. Without the phone, spends the watch is still holding all count as today's.
+
+The total can also be a donut, with a slice in each category's colour and no marks. Choose it in the app's settings, under Display:
 
 - **Donut of my budget:** the whole ring is the target, and light grey is what is left. When you go over the target, the slices fill the ring. It starts with all the slices and your total. Down goes clockwise round the slices one at a time, and Up goes back, to show each one's name, what you have spent, and how much of its target that is. The other slices are half as deep, with white inside them.
 - **Donut of my spending:** the whole ring is what you have spent. The middle names the categories, with the most spent first. Up and Down scroll the names.
 
-With a donut, Up and Down don't go to the graphs for each category. Choose the progress ring to have those.
+With a donut, Up and Down don't go to the graphs for each category. Choose the progress ring or line chart to have those.
 
 Spends in categories you have removed are a dark grey slice, called Other. Black and white watches don't have the donuts, because only the colours tell the slices apart.
 
@@ -144,6 +146,8 @@ The watch's code is in `src/c`:
 | `amount_screen.c` | The first screen: buttons for the pounds and pence |
 | `amount_view.c` | Draws the amount and its ring |
 | `graph_screen.c` | The graphs |
+| `line_graph.c` | Draws a line chart |
+| `days.c` | What had been spent by each day, for the line charts |
 | `budget.c` | What has been spent in this pay period, for the graphs |
 | `menus.c` | The category, split and options lists |
 | `ask_screen.c` | Listening for spoken answers, and the question about what was bought |

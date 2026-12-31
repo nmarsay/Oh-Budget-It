@@ -126,6 +126,13 @@ static void draw_line(GContext *ctx, GPoint middle, int radius, int down, const 
                            font.height * 3 / 2),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 }
+void text_draw_across(GContext *ctx, GRect bounds, int y, const char *text, Font font) {
+  int half = bounds.size.w / 2;
+  int inset = PBL_IF_ROUND_ELSE(curve_inset(half, abs(y - half) + font.height / 2), 2);
+  graphics_draw_text(ctx, text, fonts_get_system_font(font.key),
+                     GRect(inset, text_top(y, font), 2 * (half - inset), font.height * 3 / 2),
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+}
 // How far a line is below the middle, or above it if this is negative
 static int line_down(int line, int count, Font font) {
   return (2 * line - (count - 1)) * font.height * 6 / 5 / 2;

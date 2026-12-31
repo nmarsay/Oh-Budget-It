@@ -474,8 +474,8 @@ function pageScript(data) {
     });
     outline();
   }
-  // Only the progress ring has a graph for each category
-  function showSkip() { el('skip').parentNode.hidden = data.donuts && picked('graph') !== '0'; }
+  // The donuts don't have a graph for each category
+  function showSkip() { el('skip').parentNode.hidden = picked('graph') === '1' || picked('graph') === '2'; }
   var saved;
   function showSave() {
     var changed = JSON.stringify(settingsNow()) !== saved;
@@ -681,13 +681,13 @@ function watchHasColour() {
 function make() {
   var list = spends.load(), targets = settings.loadTargets();
   var total = list.reduce(function (sum, s) { return sum + spends.share(s); }, 0);
+  var colour = watchHasColour(), graph = settings.loadTotalGraph();
   var data = {
     money: currency.load(),
     currencies: currency.LIST,
     pay: settings.loadPay(),
-    graph: settings.loadTotalGraph(),
+    graph: colour || graph === settings.LINES ? graph : 0,  // the donuts need colour
     method: settings.isOn(settings.FIRST_KEY) ? 'where' : 'category',
-    donuts: watchHasColour(),
     defaults: settings.DEFAULT_CATS,
     cats: settings.loadCats().map(function (name) {
       var target = targets[name];
@@ -839,18 +839,21 @@ function make() {
     '<p id="nextPay" class="soft"></p>' +
     '<p class="soft">The graphs on the watch start again each pay day.</p>' +
     '<h2>Graphs on the watch</h2>' +
-    // The donuts need colour, which leaves nothing to choose without it
-    '<div' + (data.donuts ? '' : ' hidden') + '>' +
     choice('graph', 0, 'Progress ring', 'What you have spent against your targets, with a ring for each category too.') +
-    choice('graph', 1, 'Donut of my budget', 'How much of your whole budget each category has used, and what is left.') +
-    choice('graph', 2, 'Donut of my spending', 'How what you have spent is shared between your categories.') +
+    choice('graph', settings.LINES, 'Line chart', 'What you have spent day by day, with a dashed line for staying on target. Each category has one too.') +
+    (!colour ? '' : choice('graph', 1, 'Donut of my budget', 'How much of your whole budget each category has used, and what is left.') +
+    choice('graph', 2, 'Donut of my spending', 'How what you have spent is shared between your categories.')) +
     '<details><summary>What these show</summary>' +
     '<p><b>Progress ring:</b> what you have spent, against an even share of your targets for the days so far.</p>' +
-    '<p><b>Donut of my budget:</b> the whole ring is all your targets. Each category you have spent in is a slice, ' +
+    '<p><b>Line chart:</b> the days go from one pay day to the next. The solid line is what you have spent so far. ' +
+    'The dashed line is an even share of your targets for each day, so stay below it to keep to your budget. ' +
+    'The amount at the top is how far you are from it today.</p>' +
+    (!colour ? '' : '<p><b>Donut of my budget:</b> the whole ring is all your targets. Each category you have spent in is a slice, ' +
     'and light grey is what is left. Up and Down go round the slices, to show what you spent and how much of the target that is.</p>' +
     '<p><b>Donut of my spending:</b> the whole ring is what you have spent, shared between your categories. ' +
-    'The middle names them, with the most spent first. Up and Down scroll the names.</p>' +
-    '<p>With the progress ring, Up and Down go to a ring for each category. The donuts don\'t have these.</p></details></div>' +
+    'The middle names them, with the most spent first. Up and Down scroll the names.</p>') +
+    '<p>With the progress ring and the line chart, Up and Down go to one for each category.' +
+    (!colour ? '' : ' The donuts don\'t have these.') + '</p></details>' +
     checkbox('skip', settings.SKIP_KEY, 'Leave out categories with no target') +
     '</section>' +
 
