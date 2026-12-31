@@ -1,6 +1,5 @@
 #include "menus.h"
 #include "amount_view.h"
-#include "ask_screen.h"
 #include "list.h"
 #include "new_spend.h"
 #include "settings.h"
@@ -13,11 +12,9 @@ static int s_cat;  // the one picked for the new spend
 
 static void set_split(int ways) {
   g_new_spend.spend.split = ways;
-  if (setting_is_on(KEY_WHERE_FIRST)) new_spend_save();  // the questions have been asked
-  else {
-    memset(g_new_spend.answers, 0, sizeof(g_new_spend.answers));
-    ask_screen_start(0, new_spend_save);
-  }
+  // Only asking where first gives a spend any answers
+  if (!setting_is_on(KEY_WHERE_FIRST)) memset(g_new_spend.answers, 0, sizeof(g_new_spend.answers));
+  new_spend_save();
 }
 
 static void cat_pick(int item) {

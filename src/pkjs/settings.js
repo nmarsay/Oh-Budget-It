@@ -6,7 +6,6 @@ var spends = require('./spends');
 
 var CATS_KEY = 'categories';
 var SPLIT_KEY = 'splitting';
-var WHERE_KEY = 'askWhere';
 var WHAT_KEY = 'askWhat';
 var FIRST_KEY = 'whereFirst';   // whether the watch asks where before the category
 var TARGETS_KEY = 'targets';   // pence for each category's name
@@ -121,7 +120,6 @@ function forWatch() {
     Categories: loadCats().join(','),
     Currency: currency.forWatch(),
     Splitting: isOn(SPLIT_KEY) ? 1 : 0,
-    AskWhere: isOn(WHERE_KEY) ? 1 : 0,
     AskWhat: isOn(WHAT_KEY) ? 1 : 0,
     WhereFirst: isOn(FIRST_KEY) ? 1 : 0,
     TotalGraph: loadTotalGraph(),
@@ -173,13 +171,12 @@ function apply(result) {
   localStorage.setItem(GRAPH_KEY, String(Number(result.graph) || 0));
   turn(SPLIT_KEY, result.split);
   turn(FIRST_KEY, result.first);
-  turn(WHERE_KEY, result.where);
   turn(WHAT_KEY, result.what);
   turn(SKIP_KEY, result.skip);
   return true;
 }
 
-module.exports = { SPLIT_KEY: SPLIT_KEY, WHERE_KEY: WHERE_KEY, WHAT_KEY: WHAT_KEY, FIRST_KEY: FIRST_KEY,
+module.exports = { SPLIT_KEY: SPLIT_KEY, WHAT_KEY: WHAT_KEY, FIRST_KEY: FIRST_KEY,
   SKIP_KEY: SKIP_KEY, DEFAULT_CATS: DEFAULT_CATS, COLOURS: COLOURS, loadCats: loadCats,
   loadTargets: loadTargets, loadSort: loadSort, loadPay: loadPay, loadTotalGraph: loadTotalGraph,
   checkPay: checkPay, payPeriod: payPeriod, readCats: readCats, isOn: isOn, clearedAt: clearedAt,

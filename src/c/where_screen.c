@@ -83,18 +83,18 @@ static void ask_phone(PhoneCheck check) {
 static void find_category(void) { ask_phone(CHECK_CATEGORY); }
 static void where_done(void) {
   if (setting_is_on(KEY_ASK_WHAT) && where()[0]) ask_phone(CHECK_WHAT);
-  else ask_screen_start(1, find_category);
+  else ask_screen_start(find_category);
 }
 static void offer_whats(const char *text) {
   strncpy(s_whats.text, text, sizeof(s_whats.text) - 1);
   split(&s_whats);
   if (s_whats.count) window_stack_push(s_what_win, true);
-  else ask_screen_start(1, find_category);
+  else ask_screen_start(find_category);
 }
 static void what_pick(int item) {
   if (s_waiting) return;
   memset(what(), 0, ANSWER_SIZE);
-  if (item == s_whats.count && ask_screen_listen(1, find_category)) return;
+  if (item == s_whats.count && ask_screen_listen(what(), find_category)) return;
   if (item < s_whats.count) strncpy(what(), what_name(item), ANSWER_SIZE - 1);
   find_category();
 }
@@ -122,7 +122,7 @@ void where_answer(int check, const char *text, int sure) {
 
 static void heard(void) { ask_phone(CHECK_WHERE); }
 static void listen(void) {
-  if (!ask_screen_listen(0, heard)) menus_open_categories();
+  if (!ask_screen_listen(where(), heard)) menus_open_categories();
 }
 static void pick(int item) {
   if (s_waiting) return;

@@ -452,8 +452,7 @@ function pageScript(data) {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
     }), sort: el('sort').value, currency: el('currency').value, pay: pay(), graph: el('graph').value, skip: el('skip').checked,
-      first: method() === 'where', split: el('split').checked,
-      where: method() !== 'category' && el('where').checked, what: method() !== 'category' && el('what').checked,
+      first: method() === 'where', split: el('split').checked, what: el('what').checked,
       spends: history.map(change).filter(Boolean), recurring: recurringNow() };
   }
   function showCurrency() {
@@ -461,11 +460,9 @@ function pageScript(data) {
     el('currencyNote').textContent = now.code === data.money.code ? '' :
       'Amounts aren\'t converted. When you save, ' + pounds(1234) + ' becomes ' + now.symbol + small + '.';
   }
-  // What the watch asks for after the amount: category, voice (the category, then questions to
-  // answer by voice) or where (where first, then the category if it isn't sure)
+  // What the watch asks for after the amount: category, or where (then the category if it isn't sure)
   function method() { return document.querySelector('[name=method]:checked').value; }
   function showMethod() {
-    el('where').parentNode.hidden = method() !== 'voice';  // where first always asks where
     el('what').parentNode.hidden = method() === 'category';
     document.querySelectorAll('[name=method]').forEach(function (choice) {
       choice.parentNode.className = choice.checked ? 'method chosen' : 'method';
@@ -544,12 +541,10 @@ function pageScript(data) {
   el('day').value = data.pay.day;
   el('date').value = data.pay.date;
   el('pay').onchange = el('day').onchange = el('date').onchange = el('date').oninput = update;
-  ['skip', 'split', 'where', 'what'].forEach(function (id) { el(id).onchange = showSave; });
+  ['skip', 'split', 'what'].forEach(function (id) { el(id).onchange = showSave; });
   document.querySelectorAll('[name=method]').forEach(function (choice) {
     choice.checked = choice.value === data.method;
     choice.onchange = function () {
-      // Without either question, this would be the same as asking for just the category
-      if (method() === 'voice' && !el('what').checked) el('where').checked = true;
       showMethod();
       showSave();
     };
@@ -692,8 +687,7 @@ function make() {
     currencies: currency.LIST,
     pay: settings.loadPay(),
     graph: settings.loadTotalGraph(),
-    method: settings.isOn(settings.FIRST_KEY) ? 'where' :
-      settings.isOn(settings.WHERE_KEY) || settings.isOn(settings.WHAT_KEY) ? 'voice' : 'category',
+    method: settings.isOn(settings.FIRST_KEY) ? 'where' : 'category',
     donuts: watchHasColour(),
     defaults: settings.DEFAULT_CATS,
     cats: settings.loadCats().map(function (name) {
@@ -808,13 +802,9 @@ function make() {
     '<p class="soft">After the amount, the watch asks for:</p>' +
     methodChoice('category', 'Category',
       '<small class="good">\u2713 Works the same without your phone</small>') +
-    methodChoice('voice', 'Category, then where or what',
-      '<small>You say the answers.</small>' +
-      '<small><b>Without your phone:</b> only asks for the category.</small>') +
     methodChoice('where', 'Where, then guess category',
       '<small>Pick a shop or say one.</small>' +
       '<small><b>Without your phone:</b> pick one of your usual shops or skip, then pick the category yourself.</small>') +
-    checkbox('where', settings.WHERE_KEY, 'Ask where I spent it') +
     checkbox('what', settings.WHAT_KEY, 'Ask what I bought') +
     checkbox('split', settings.SPLIT_KEY, 'Split spends with other people') +
     '<details><summary>What these do</summary>' +

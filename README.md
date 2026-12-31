@@ -34,7 +34,9 @@ To be asked where before the category, choose **Where, then guess category** in 
 - **The category** comes from your last 5 spends at that shop, or from the ones for the same thing if you say what. If they all agree, it is filled in. If not, the list opens on the likeliest one.
 - **Undo last** makes the phone ask for the category the next time you use that shop, and forget the names it learnt for it.
 
-The phone does all of this in `src/pkjs/shops.js`, using the spends it already has. To make it ask about more or fewer names, change `LIKE`. Without the phone you can still pick from the list, and the watch asks for the category.
+The phone does all of this in `src/pkjs/shops.js`, using the spends it already has. To make it ask about more or fewer names, change `LIKE`.
+
+The watch's own voice service turns speech into text, and the phone app sends the recording over the internet to do that. Answers can be up to 63 letters. Without the phone you can still pick from the list or skip, and the watch asks for the category.
 
 ## Currency
 
@@ -101,12 +103,6 @@ Turn on **Split spends with other people** in the app's settings, and the watch 
 
 When it is off, new spends are Personal. Spends you have already split stay split.
 
-## Where and what
-
-Choose **Category, then where or what** in the app's settings, under Input, and tick **Ask where I spent it**, **Ask what I bought**, or both. The watch then asks after the category (and the split): press Select and say the answer, or Down to skip it. Answers can be up to 63 letters.
-
-The watch's own voice service turns the speech into text. The phone app sends the recording over the internet to do that. If the phone isn't connected, the watch saves the spend without asking.
-
 ## The CSV
 
 The settings page shows every spend in the layout that BudgetingApp exports, oldest first, separated by semicolons:
@@ -150,7 +146,7 @@ The watch's code is in `src/c`:
 | `graph_screen.c` | The graphs |
 | `budget.c` | What has been spent in this pay period, for the graphs |
 | `menus.c` | The category, split and options lists |
-| `ask_screen.c` | The spoken Where and What |
+| `ask_screen.c` | Listening for spoken answers, and the question about what was bought |
 | `where_screen.c` | The list of shops and the questions about them, when where is asked first |
 | `undo_screen.c` | Undo last |
 | `done_screen.c` | The last screen, which says what happened |

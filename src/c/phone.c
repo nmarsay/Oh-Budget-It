@@ -85,7 +85,6 @@ static void received(DictionaryIterator *it, void *ctx) {
   Tuple *shops = dict_find(it, MESSAGE_KEY_Shops);
   if (shops) where_set_shops(shops->value->cstring);
   receive_setting(it, MESSAGE_KEY_WhereFirst, KEY_WHERE_FIRST);
-  receive_setting(it, MESSAGE_KEY_AskWhere, KEY_ASK_WHERE);
   receive_setting(it, MESSAGE_KEY_AskWhat, KEY_ASK_WHAT);
   receive_setting(it, MESSAGE_KEY_SkipNoTarget, KEY_SKIP_NO_TARGET);
   Tuple *currency = dict_find(it, MESSAGE_KEY_Currency);
