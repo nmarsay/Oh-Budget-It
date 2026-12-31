@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.0
 
 - Add a spend from any day in the last month, at the top of the Spends tab in the settings.
 
