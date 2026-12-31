@@ -6,8 +6,8 @@
 #define KEY_NUM_CATS 2
 #define KEY_SPLITTING 3       // whether to ask how a spend is split
 #define KEY_HISTORY 4         // the latest spends, for undo
-#define KEY_ASK_WHERE 5       // whether to ask each question
-#define KEY_ASK_WHAT 6
+// 5 was whether to ask where after the category, up to 2.8.0
+#define KEY_ASK_WHAT 6        // whether to ask what was bought, when where is asked first
 #define KEY_BUDGET 7          // the targets and what has been spent, for the graphs
 // 8 was the categories' colours, up to 2.4.0
 #define KEY_TOTAL_GRAPH 9     // how to draw the graph of the total
