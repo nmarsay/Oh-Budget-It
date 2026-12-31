@@ -2,6 +2,7 @@
 
 var currency = require('./currency');
 var recurring = require('./recurring');
+var shops = require('./shops');
 var spends = require('./spends');
 
 var CATS_KEY = 'categories';
@@ -163,6 +164,8 @@ function apply(result) {
     spends.edit(result.spends);
     saveTime(EDITED_KEY);
   }
+  // After those, so that they get the corrected names too
+  if (result.names) shops.rename(result.names);
   // After the targets, which were typed in the old currency
   if (result.currency) currency.save(result.currency);
   localStorage.setItem(SORT_KEY, String(result.sort || 'own'));

@@ -3,6 +3,7 @@
 var currency = require('./currency');
 var preview = require('./preview');
 var recurring = require('./recurring');
+var shops = require('./shops');
 var spends = require('./spends');
 var settings = require('./settings');
 
@@ -70,7 +71,7 @@ function pageScript(data, phone, view) {
   }
 
   // The tabs. Save keeps the changes from all of them.
-  var PARTS = ['Input', 'Spends', 'Display', 'Export'], shownPart;
+  var PARTS = ['Display', 'Input', 'Spends', 'Export'], shownPart;
   function showPart(name) {
     shownPart = name;
     PARTS.forEach(function (part) {
@@ -83,7 +84,7 @@ function pageScript(data, phone, view) {
     window.scrollTo(0, 0);
   }
   PARTS.forEach(function (part) { el('tab' + part).onclick = function () { showPart(part); }; });
-  showPart('Input');
+  showPart('Display');
 
   // Pay day
   function pay() { return { type: el('pay').value, day: Number(el('day').value), date: el('date').value }; }
@@ -486,13 +487,116 @@ function pageScript(data, phone, view) {
     return box;
   }
 
+  // The names for where and what, from A to Z. was is how each one was, or empty for a new one.
+  // Only one is open for changes at a time.
+  var names = {}, openName;
+  ['where', 'what'].forEach(function (part) {
+    names[part] = data.names[part].map(function (n) {
+      return { part: part, was: n[0], name: n[0], count: n[1], repeats: n[2] };
+    }).sort(function (a, b) { return a.was.toLowerCase().localeCompare(b.was.toLowerCase()); });
+    el(part + 'Add').onclick = function () {
+      openName = { part: part, was: '', name: '', count: 0 };
+      names[part].unshift(openName);
+      drawNames(part);
+      openName.input.focus();
+    };
+    drawNames(part);
+  });
+  function typed(n) { return n.name.replace(/\s+/g, ' ').trim(); }
+  function nameChange(n) {
+    if (n.gone) return n.was ? { was: n.was, gone: true } : null;
+    return typed(n) === n.was ? null : { was: n.was, name: typed(n) };
+  }
+  function nameProblem(n) {
+    if (!nameChange(n) || n.gone || key(typed(n))) return '';
+    return n.was ? 'Type a name to use for "' + n.was + '".' : 'Names need a letter or a number.';
+  }
+  function namesNow() {
+    var now = {};
+    Object.keys(names).forEach(function (part) { now[part] = names[part].map(nameChange).filter(Boolean); });
+    return now;
+  }
+  function drawNames(part) {
+    var box = el(part + 'Names'), count = 0;
+    box.textContent = '';
+    names[part] = names[part].filter(function (n) { return n === openName || n.was || typed(n); });
+    names[part].forEach(function (n) {
+      if (!n.gone) count++;
+      n.line = make('button', 'spend');
+      n.line.onclick = function () {
+        var before = openName;
+        if (n.gone) n.gone = false;
+        else openName = openName === n ? null : n;
+        if (before && before.part !== part) drawNames(before.part);
+        drawNames(part);
+        showSave();
+        n.line.scrollIntoView({ block: 'nearest' });
+      };
+      box.appendChild(n.line);
+      drawName(n);
+      if (openName === n) box.appendChild(nameEditor(n));
+    });
+    el(part + 'Count').textContent = '(' + count + ')';
+  }
+  function drawName(n) {
+    var about = make('span', 'about'), notes = [];
+    about.appendChild(make('span', '', typed(n) || n.was || (n.part === 'where' ? 'New where' : 'New what')));
+    if (n.was && nameChange(n) && !n.gone) notes.push('Was ' + n.was);
+    if (n.count) notes.push(n.count + (n.count === 1 ? ' spend' : ' spends'));
+    if (n.repeats) notes.push('Recurring');
+    if (!n.count && !n.repeats) notes.push('Not used yet');
+    if (n.gone) notes = ['Removed. Tap to put it back.'];
+    about.appendChild(make('small', '', notes.join(' \u00b7 ')));
+    n.line.textContent = '';
+    n.line.className = 'spend' + (n.gone ? ' gone' : '');
+    n.line.setAttribute('aria-expanded', openName === n);
+    n.line.appendChild(about);
+  }
+  function nameEditor(n) {
+    var box = make('div', 'editor'), label = make('label', 'wide', 'Name'), note = make('p', 'soft wide');
+    n.input = make('input');
+    n.input.value = n.name;
+    n.input.maxLength = 63;
+    function explain() {
+      var other = names[n.part].filter(function (o) {
+        return o !== n && !o.gone && key(typed(o)) && key(typed(o)) === key(typed(n));
+      })[0];
+      note.textContent = other ? 'You already have "' + typed(other) + '". They will become one, spelt this way.' :
+        n.was && nameChange(n) ? 'Your spends with "' + n.was + '" will change to this. So will new ones, if that is what the watch hears.' : '';
+    }
+    n.input.oninput = function () {
+      n.name = n.input.value;
+      drawName(n);
+      explain();
+      showSave();
+    };
+    label.appendChild(n.input);
+    [label, note].forEach(function (part) { box.appendChild(part); });
+    explain();
+    var done = make('button', '', 'Done');
+    done.onclick = function () { n.line.click(); };
+    box.appendChild(done);
+    if (!n.count && !n.repeats) {
+      var remove = make('button', 'bad', 'Remove');
+      remove.onclick = function () {
+        n.gone = true;
+        if (!n.was) n.name = '';
+        openName = null;
+        drawNames(n.part);
+        showSave();
+      };
+      box.appendChild(remove);
+    }
+    return box;
+  }
+
   // Everything that Save would keep
   function settingsNow() {
     return { cats: rows().map(function (row) {
       return { name: row.name.value, was: row.was, target: row.target.value };
     }), sort: el('sort').value, currency: el('currency').value, pay: pay(), graph: picked('graph'), skip: el('skip').checked,
       first: picked('method') === 'where', split: el('split').checked,
-      spends: history.map(change).filter(Boolean), recurring: recurringNow() };
+      spends: history.map(change).filter(Boolean), recurring: recurringNow(), names: namesNow() };
   }
   function showCurrency() {
     var now = data.currencies[el('currency').selectedIndex], small = now.whole ? '1234' : '12.34';
@@ -714,6 +818,17 @@ function pageScript(data, phone, view) {
         opened = wrong;
         showPart('Spends');
         wrong.line.scrollIntoView();
+      } else {
+        wrong = names.where.concat(names.what).filter(nameProblem)[0];
+        if (wrong) {
+          problem = nameProblem(wrong);
+          openName = wrong;
+          showPart('Input');
+          el(wrong.part + 'Box').open = true;
+          drawNames('where');
+          drawNames('what');
+          wrong.line.scrollIntoView();
+        }
       }
     }
     el('problem').textContent = problem;
@@ -784,6 +899,12 @@ function checkbox(id, key, text) {
     text + '</label>';
 }
 
+// The names for where or what, which open and close
+function nameList(part, title) {
+  return '<details id="' + part + 'Box"><summary>' + title + ' <span id="' + part + 'Count"></span></summary>' +
+    '<button id="' + part + 'Add">Add a ' + part + '</button><div id="' + part + 'Names"></div></details>';
+}
+
 // A big button for one of a set of choices, where group is the name of the set
 function choice(group, value, name, about) {
   return '<label class="choice"><input type="radio" name="' + group + '" value="' + value + '"><span><b>' + name +
@@ -823,6 +944,7 @@ function content() {
     splits: spends.SPLITS,
     every: recurring.EVERY,
     recurring: recurring.load(),
+    names: { where: shops.list('where'), what: shops.list('what') },
     month: spends.monthsAgo(1),
     // The Spends tab shows the last month. The longest pay period is five weeks, so these are
     // enough for any of the pay day choices.
@@ -833,8 +955,8 @@ function content() {
   };
 
   var html =
-    '<div id="page" style="--spent:' + (data.money.symbol.length > 1 ? 92 : 72) + 'px"><div id="tabs"><button id="tabInput">Input</button><button id="tabSpends">Spends</button>' +
-    '<button id="tabDisplay">Display</button>' +
+    '<div id="page" style="--spent:' + (data.money.symbol.length > 1 ? 92 : 72) + 'px"><div id="tabs"><button id="tabDisplay">Display</button>' +
+    '<button id="tabInput">Input</button><button id="tabSpends">Spends</button>' +
     '<button id="tabExport">Export</button></div>' +
 
     '<section id="partInput"><h2>Categories</h2><p id="period" class="soft"></p>' +
@@ -878,6 +1000,9 @@ function content() {
     'The category is the one you used there before, and the watch only asks when it isn\'t sure.</p>' +
     '<p>You say where and what to the watch, or skip them. The phone app sends your voice over the ' +
     'internet to turn it into text.</p></details>' +
+    '<h2>Where and what names</h2>' +
+    '<p class="soft">Tap a name to correct it, or add ones for the watch to offer.</p>' +
+    nameList('where', 'Where') + nameList('what', 'What') +
     '<h2>Currency</h2><select id="currency" aria-label="Currency" style="max-width:100%"></select>' +
     '<p id="currencyNote" class="soft" role="status"></p>' +
     '</section>' +
@@ -933,8 +1058,8 @@ function content() {
     '<textarea id="csv" rows="10" readonly>' + escapeHtml(spends.makeCsv(list)) + '</textarea></details>' +
     '<button id="delete">Delete all spending history</button>' +
     '<div id="sure" hidden><p><b>Delete all your spends (' + list.length + ')?</b> This can\'t be ' +
-    'undone, so copy the CSV first if you might want them. Your categories, targets, pay day ' +
-    'and recurring spends stay. Any other changes on this page won\'t be saved.</p>' +
+    'undone, so copy the CSV first if you might want them. Your categories, targets, pay day, ' +
+    'recurring spends and the names you have added or corrected stay. Any other changes on this page won\'t be saved.</p>' +
     '<button id="really">Yes, delete everything</button><button id="keep">Cancel</button></div></section>' +
     '<div id="saveBar"><div id="problem"></div><button id="save">Save changes</button></div></div>';
   return { html: html, data: data };
@@ -1011,7 +1136,7 @@ function make() {
     '.editor button{margin:0}.wide{grid-column:1/3}' +
     '#really{background:#b00020;border-color:#b00020;color:#fff}</style>' + page.html +
     '<script>' + settings.payPeriod.toString() + settings.readCats.toString() +
-    recurring.nextDue.toString() + preview.drawGraph.toString() + findPhone.toString() + pageScript.toString() +
+    recurring.nextDue.toString() + shops.key.toString() + preview.drawGraph.toString() + findPhone.toString() + pageScript.toString() +
     'pageScript(' + JSON.stringify(page.data).replace(/</g, '\\u003c') + ',findPhone());</script>';
 
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);

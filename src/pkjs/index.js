@@ -54,6 +54,8 @@ Pebble.addEventListener('appmessage', function (e) {
   if (p.Undo !== undefined) shops.undone((spends.remove(p.Undo) || {}).where);
   // The watch can still be holding spends from before the history was deleted
   else if (p.Time > settings.clearedAt()) {
+    p.Where = shops.correct('where', p.Where);
+    p.What = shops.correct('what', p.What);
     spends.add(p);
     shops.added(p.Where);
   }
