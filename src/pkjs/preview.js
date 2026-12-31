@@ -1,19 +1,25 @@
-// A drawing of the watch's graph of the total, for the settings page.
+// Drawings of the watch's graphs, for the settings page.
 
 // Runs in the settings page, so it can't use anything outside it. It copies src/c/graph_screen.c
 // and src/c/line_graph.c, so change them together. The sizes are the watch's own.
 // watch has the width and height of the screen, and whether it is round and has colour. kind is a
 // number from TotalGraph in src/c/settings.h. b has the target, what has been spent, the day and
 // how many days there are, what had been spent by each day (byDay), and the categories (cats).
-// money writes an amount, to the nearest pound if its second argument is true.
-function drawGraph(canvas, watch, kind, b, money) {
+// money writes an amount, to the nearest pound if its second argument is true. view is what Up and
+// Down have got to: the category with its own graph (cat), the slice picked on the budget donut
+// (slice), or how many names the spending donut has gone past (from). It is empty for the total.
+function drawGraph(canvas, watch, kind, b, money, view) {
   var ctx = canvas.getContext('2d'), w = watch.w, h = watch.h, round = watch.round, colour = watch.colour;
   var shown = canvas.clientHeight || 160, dots = window.devicePixelRatio || 1, big = w >= 200;
   canvas.height = Math.round(shown * dots);
   canvas.width = Math.round(shown * dots * w / h);
   ctx.scale(canvas.width / w, canvas.height / h);
   var BLACK = '#000', WHITE = '#fff', GREY = colour ? '#555' : BLACK, BLANK = colour ? '#aaa' : WHITE;
-  var x0 = w / 2, y0 = h / 2;
+  var x0 = w / 2, y0 = h / 2, on = view.cat || b, name = view.cat ? view.cat.name : 'Total';
+  // How bright each part of a colour is, as in cats_text_color() in src/c/settings.c
+  function light(place) { return { 0: 0, 5: 1, A: 4, F: 11 }[view.cat.colour.charAt(place).toUpperCase()]; }
+  var middle = colour && view.cat ? view.cat.colour : WHITE;
+  var ink = middle === WHITE || 2 * light(1) + 7 * light(3) + light(5) >= 20 ? BLACK : WHITE;
   var inner = round ? h * 102 / 260 : h * 0.375, outer = Math.sqrt(w * w + h * h) / 2 + 1;
   var half = (inner + w / 2) / 2, title = big ? 28 : 24, hint = big ? 24 : 18;
 
@@ -59,7 +65,7 @@ function drawGraph(canvas, watch, kind, b, money) {
     return size;
   }
   function write(text, x, y, align) {
-    ctx.fillStyle = BLACK;
+    ctx.fillStyle = ink;
     ctx.textAlign = align || 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, x, y);
@@ -79,15 +85,15 @@ function drawGraph(canvas, watch, kind, b, money) {
     line([[x0 + x * from, y0 + y * from], [x0 + x * outer, y0 + y * outer]], width, style);
   }
   function drawRing() {
-    var today = b.day / b.days, spent = Math.max(0, Math.min(2, b.spent / b.target));
+    var today = b.day / b.days, spent = Math.max(0, Math.min(2, on.spent / on.target));
     if (spent < today) wedge(colour ? '#0f0' : WHITE, 0, today);
     else wedge(colour ? '#f00' : BLACK, 0, spent);
     if (colour || spent < today) wedge(WHITE, 0, Math.max(today, spent), half);
     var end = colour ? Math.min(spent, today) : spent, past = colour ? Math.max(0, spent - 1) : 0;
-    wedge(GREY, past, end);
+    wedge(colour && view.cat ? middle : GREY, past, end);
     for (var day = 0; day < b.days; day++) {
       var at = day / b.days;
-      mark(at, half, big ? 2 : 1, at >= past && at < end ? WHITE : BLACK);
+      mark(at, half, big ? 2 : 1, at >= past && at < end ? (colour && view.cat ? ink : WHITE) : BLACK);
     }
     if (!colour) mark(today, inner, 7, WHITE);
     mark(today, inner, colour ? 5 : 3, BLACK);
@@ -102,7 +108,7 @@ function drawGraph(canvas, watch, kind, b, money) {
     texts.forEach(function (text, i) { write(text, x0, place(i, size)); });
   }
   function drawKey(slices) {
-    var most = slices.slice().sort(function (a, b) { return b.spent - a.spent; }), rows = most.slice(0, 3);
+    var most = slices.slice().sort(function (a, b) { return b.spent - a.spent; }), from = view.from || 0, rows = most.slice(from, from + 3);
     var count = rows.length + 1, size = title, dot, left;
     function place(i) { return y0 + (2 * i - (count - 1)) * size * 0.6; }
     size = fit('Takeaways', size, true, function (size) {
@@ -117,28 +123,30 @@ function drawGraph(canvas, watch, kind, b, money) {
     var heading = money(b.spent) + ' spent', y = place(0);
     fit(heading, size, true, function (size) { return across(inner, y, size); });
     write(heading, x0, y);
-    if (most.length > 3) {
-      var tip = place(count - 1) + size / 2 + 10;
+    function arrow(way) {
+      var tip = y0 + way * (place(count - 1) - y0 + size / 2 + 10);
       ctx.beginPath();
       ctx.moveTo(x0, tip);
-      ctx.lineTo(x0 - 6, tip - 6);
-      ctx.lineTo(x0 + 6, tip - 6);
+      ctx.lineTo(x0 - 6, tip - way * 6);
+      ctx.lineTo(x0 + 6, tip - way * 6);
       ctx.fill();
     }
+    if (from) arrow(-1);
+    if (most.length > from + 3) arrow(1);
   }
 
   function drawLines() {
     var small = big ? 18 : 14, nameY = round ? h * 0.16 : title * 2 / 3;
     var secondY = nameY + (title + hint) * 0.6, top = secondY + hint / 2 + (big ? 14 : 8);
     var bottom = round ? h * 0.75 : h - small - 10, right = round ? w * 214 / 260 : w - 10;
-    var most = Math.max(b.target, b.spent, 1), marked = b.target || b.spent;
-    var away = b.spent - b.target * b.day / b.days;
-    var second = !b.target ? money(b.spent) + ' spent' : money(Math.abs(away), true) === money(0, true) ? 'On target so far' :
+    var most = Math.max(on.target, on.spent, 1), marked = on.target || on.spent;
+    var away = on.spent - on.target * b.day / b.days;
+    var second = !on.target ? money(on.spent) + ' spent' : money(Math.abs(away), true) === money(0, true) ? 'On target so far' :
       money(Math.abs(away), true) + (away > 0 ? ' over' : ' under') + ' so far';
     function width(y) { return function (size) { return round ? across(w / 2, y, size) : w - 4; }; }
     function yOf(amount) { return bottom - (bottom - top) * Math.max(0, amount) / most; }
-    fit('Total', title, true, width(nameY));
-    write('Total', x0, nameY);
+    fit(name, title, true, width(nameY));
+    write(name, x0, nameY);
     fit(second, hint, false, width(secondY));
     write(second, x0, secondY);
 
@@ -161,16 +169,17 @@ function drawGraph(canvas, watch, kind, b, money) {
       }
     }
     line([[left, top - 4], [left, bottom], [right, bottom]], big ? 2 : 1, BLACK);
-    if (b.target) line([[left, bottom], [right, yOf(b.target)]], big ? 3 : 1, GREY, [8, 6]);
-    var points = b.byDay.map(function (spent, day) { return [xOf(day), yOf(spent)]; });
-    var end = points[points.length - 1], blue = colour ? '#00a' : BLACK;
+    if (on.target) line([[left, bottom], [right, yOf(on.target)]], big ? 3 : 1, GREY, [8, 6]);
+    var points = on.byDay.map(function (spent, day) { return [xOf(day), yOf(spent)]; });
+    var end = points[points.length - 1], own = !colour ? BLACK : view.cat ? view.cat.colour : '#0000AA';
     line(points, big ? 7 : 5, BLACK);
     circle(end[0], end[1], big ? 7 : 5, BLACK);
-    line(points, big ? 5 : 3, blue);
-    circle(end[0], end[1], big ? 5 : 3, blue);
+    line(points, big ? 5 : 3, own);
+    circle(end[0], end[1], big ? 5 : 3, own);
   }
 
   if (kind === 3) {
+    ink = BLACK;  // its middle is always white
     drawLines();
     return;
   }
@@ -184,14 +193,26 @@ function drawGraph(canvas, watch, kind, b, money) {
       wedge(c.colour, before / whole, (before + c.spent) / whole);
       before += c.spent;
     });
-  } else if (b.target) drawRing();
-  circle(x0, y0, inner, WHITE);
-  if (kind === 2 && slices.length) drawKey(slices);
+    if (view.slice) {
+      // The others are half as deep. This one is wide enough to see, however little was spent.
+      var at = slices.indexOf(view.slice), start = 0;
+      for (var i = 0; i < at; i++) start += slices[i].spent / whole;
+      wedge(WHITE, 0, sum / whole, half);
+      var stop = Math.min(1, Math.max(start + view.slice.spent / whole, start + 1 / 120));
+      wedge(view.slice.colour, Math.min(start, stop - 1 / 120), stop);
+    }
+  } else if (on.target) drawRing();
+  circle(x0, y0, inner, middle);
+  if (view.slice) {
+    var picked = view.slice, words = [picked.name, money(picked.spent) + ' spent'];
+    if (!picked.gone) words.push(picked.target ? Math.floor(100 * picked.spent / picked.target) + '% of target' : 'No target');
+    lines(words);
+  } else if (kind === 2 && slices.length) drawKey(slices);
   else if (kind === 2) lines(['Total', money(b.spent) + ' spent']);
-  else if (!b.target) lines(['Total', money(b.spent) + ' spent', 'No target']);
-  else if (b.spent > b.target) {
-    lines(['Total', 'is ' + money(b.spent - b.target) + ' over', 'the budget of', money(b.target)]);
-  } else lines(['Total', money(b.target - b.spent) + ' left', 'of ' + money(b.target)]);
+  else if (!on.target) lines([name, money(on.spent) + ' spent', 'No target']);
+  else if (on.spent > on.target) {
+    lines([name, 'is ' + money(on.spent - on.target) + ' over', 'the budget of', money(on.target)]);
+  } else lines([name, money(on.target - on.spent) + ' left', 'of ' + money(on.target)]);
 }
 
 module.exports = { drawGraph: drawGraph };

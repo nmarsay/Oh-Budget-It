@@ -63,7 +63,7 @@ function pageScript(data, phone, view) {
     Promise.race([late, phone.app.sendMessage('pkjs', result)]).then(function (page) {
       if (!page || !page.html) throw page;
       var details = Array.prototype.map.call(document.querySelectorAll('details'), function (d) { return d.open; });
-      var now = { part: shownPart, days: openDays, details: details, scroll: window.pageYOffset };
+      var now = { part: shownPart, days: openDays, details: details, graph: shownGraph, scroll: window.pageYOffset };
       el('page').outerHTML = page.html;
       pageScript(page.data, phone, now);
     }).catch(function () { finish(result); });  // the phone won't save the same one twice
@@ -523,17 +523,58 @@ function pageScript(data, phone, view) {
     el('problem').textContent = '';
   }
 
-  // The watch's graph of the total, with the changes made on this page
-  var summary;
+  // The watch's graphs, with the changes made on this page. They are side by side in a strip that
+  // swipes, with the total first, then what Up and Down go to on the watch. shownGraph is the name
+  // of the one in sight.
+  var summary, shownGraph = 'Total';
+  function graphViews(kind) {
+    var named = summary.cats.filter(function (c) { return !c.gone && c.name; });
+    var spent = summary.cats.filter(function (c) { return c.spent > 0; });
+    var views = [{ name: 'Total' }];
+    if (kind === 1) spent.forEach(function (c) { views.push({ name: c.name, slice: c }); });
+    else if (kind === 2) {
+      for (var i = 3; i < spent.length; i += 3) views.push({ name: 'More ' + i, from: Math.min(i, spent.length - 3) });
+    } else {
+      named.forEach(function (c) { if (c.target || !el('skip').checked) views.push({ name: c.name, cat: c }); });
+    }
+    return views;
+  }
+  function graphAt() { return Math.round(el('graphs').scrollLeft / (el('graphs').clientWidth || 1)); }
+  function showArrows() {
+    var at = graphAt(), slides = el('graphs').children;
+    if (!slides[at]) return;
+    shownGraph = slides[at].name;
+    el('graphBack').disabled = !at;
+    el('graphNext').disabled = at === slides.length - 1;
+  }
+  function moveGraph(by) {
+    var strip = el('graphs');
+    strip.scrollTo({ left: (graphAt() + by) * strip.clientWidth, behavior: 'smooth' });
+  }
+  el('graphs').onscroll = showArrows;
+  el('graphBack').onclick = function () { moveGraph(-1); };
+  el('graphNext').onclick = function () { moveGraph(1); };
   function drawPreview() {
     el('preview').hidden = !summary;
     if (!summary || el('partDisplay').hidden) return;
-    drawGraph(el('graphView'), data.watch, Number(picked('graph')), summary, function (amount, nearest) {
+    var strip = el('graphs'), kind = Number(picked('graph')), views = graphViews(kind), at = 0;
+    var graphName = document.querySelector('[name=graph]:checked').parentNode.querySelector('b').textContent;
+    function money(amount, nearest) {
       if (data.money.whole) return data.money.onWatch + Math.round(amount);
       return data.money.onWatch + (amount / 100).toFixed(nearest ? 0 : 2);
+    }
+    while (strip.children.length > views.length) strip.removeChild(strip.lastChild);
+    views.forEach(function (view, i) {
+      var slide = strip.children[i] || strip.appendChild(make('div'));
+      var canvas = slide.firstChild || slide.appendChild(make('canvas'));
+      slide.name = view.name;
+      if (view.name === shownGraph) at = i;
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', graphName + ', ' + view.name);
+      drawGraph(canvas, data.watch, kind, summary, money, view);
     });
-    var name = document.querySelector('[name=graph]:checked').parentNode.querySelector('b').textContent;
-    el('graphView').setAttribute('aria-label', name + ' for your total, as the watch shows it');
+    strip.scrollLeft = at * strip.clientWidth;
+    showArrows();
   }
 
   // Works out the period and the sums again, as the settings change
@@ -543,7 +584,7 @@ function pageScript(data, phone, view) {
     el('sort').value = sorted !== 'own' && inOrder() ? sorted : 'own';
     el('dayBox').hidden = p.type !== 'month';
     el('dateBox').hidden = !byDate(p.type);
-    var sums = {}, total = 0, listed = 0, targets = 0;
+    var sums = {}, daily = {}, total = 0, listed = 0, targets = 0;
     summary = null;
     el('period').textContent = 'Choose your pay day in Display to see what you have spent.';
     el('nextPay').textContent = '';
@@ -557,6 +598,7 @@ function pageScript(data, phone, view) {
       el('nextPay').textContent = 'Next pay day: ' + dayName(period.next);
       var byDay = [];
       for (var i = 0; i <= day; i++) byDay.push(0);
+      var none = byDay.slice();
       summary = { start: period.start, day: day, days: days, byDay: byDay, cats: [] };
       history.forEach(function (s) {
         if (s.gone || s.t * 1000 < period.start.getTime() || s.t * 1000 >= period.next.getTime()) return;
@@ -564,7 +606,11 @@ function pageScript(data, phone, view) {
         sums[key] = (sums[key] || 0) + share(s);
         total += share(s);
         var on = Math.round((new Date(s.t * 1000).setHours(0, 0, 0, 0) - period.start) / 86400000) + 1;
-        for (var i = Math.min(on, day); i <= day; i++) byDay[i] += share(s);
+        for (var i = Math.min(on, day); i <= day; i++) {
+          byDay[i] += share(s);
+          daily[key] = daily[key] || none.slice();
+          daily[key][i] += share(s);
+        }
       });
     }
     var taken = {};
@@ -572,12 +618,15 @@ function pageScript(data, phone, view) {
     rows().forEach(function (row, i) {
       var key = '_' + (row.was || row.name.value.trim());
       // A new row gets the spends of a category that was removed, if it has the same name
-      var spent = row.was || !taken[key] ? sums[key] || 0 : 0;
+      var counts = row.was || !taken[key], spent = counts ? sums[key] || 0 : 0;
       taken[key] = true;
       row.spent.textContent = pounds(spent);
       row.spent.className = 'spent' + (target(row) < spent ? ' over' : '');
       listed += spent;
-      if (summary) summary.cats.push({ name: nameOf(row), spent: spent, colour: '#' + data.colours[i] });
+      if (summary) {
+        summary.cats.push({ name: nameOf(row), spent: spent, target: Math.max(0, target(row) || 0),
+          byDay: counts && daily[key] || none, colour: '#' + data.colours[i] });
+      }
       if (target(row) > 0) targets += target(row);
     });
     el('other').hidden = total === listed;
@@ -586,7 +635,7 @@ function pageScript(data, phone, view) {
     el('spentTotal').textContent = pounds(total);
     el('spentTotal').className = 'spent' + (targets && total > targets ? ' over' : '');
     if (summary) {
-      summary.cats.push({ name: 'Other', spent: total - listed, colour: '#555' });
+      summary.cats.push({ name: 'Other', spent: total - listed, colour: '#555555', gone: true });
       summary.target = targets;
       summary.spent = total;
     }
@@ -611,7 +660,8 @@ function pageScript(data, phone, view) {
   el('day').value = data.pay.day;
   el('date').value = data.pay.date;
   el('pay').onchange = el('day').onchange = el('date').onchange = el('date').oninput = update;
-  ['skip', 'split'].forEach(function (id) { el(id).onchange = showSave; });
+  el('split').onchange = showSave;
+  el('skip').onchange = function () { drawPreview(); showSave(); };
   setUpChoices('method', data.method);
   setUpChoices('graph', data.graph);
   showSkip();
@@ -621,6 +671,7 @@ function pageScript(data, phone, view) {
   showSave();
   if (view) {
     openDays = view.days;
+    shownGraph = view.graph;
     document.querySelectorAll('details').forEach(function (d, i) { d.open = view.details[i]; });
     showPart(view.part);
     window.scrollTo(0, view.scroll);
@@ -844,8 +895,9 @@ function content() {
 
     '<section id="partDisplay" hidden>' +
     '<div><h2>Graphs on the watch</h2>' +
-    '<p class="soft">This is your total, with any changes you have made here.</p>' +
-    '<div id="preview"><canvas id="graphView" role="img"></canvas></div>' +
+    '<p class="soft">Swipe the graph to see your categories. It includes any changes you have made here.</p>' +
+    '<div id="preview"><button id="graphBack" aria-label="Previous graph">\u2039</button><div id="graphs"></div>' +
+    '<button id="graphNext" aria-label="Next graph">\u203a</button></div>' +
     choice('graph', 0, 'Progress ring', 'What you have spent against your targets, with a ring for each category too.') +
     choice('graph', settings.LINES, 'Line chart', 'What you have spent day by day, with a dashed line for staying on target. Each category has one too.') +
     (!colour ? '' : choice('graph', 1, 'Donut of my budget', 'How much of your whole budget each category has used, and what is left.') +
@@ -937,7 +989,13 @@ function make() {
     '#save:disabled{background:var(--button);border-color:var(--line);color:var(--soft)}' +
     // The preview stays in sight while choosing a graph
     '#preview{position:sticky;top:0;z-index:1;padding:8px 0;background:var(--bg);text-align:center}' +
-    '#graphView{height:160px;border:6px solid #333;border-radius:' + (page.data.watch.round ? '50%' : '16px') + ';vertical-align:top}' +
+    '#preview:not([hidden]){display:flex}' +
+    '#graphs{flex:1;display:flex;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}' +
+    '#graphs::-webkit-scrollbar{display:none}' +
+    '#graphs div{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}' +
+    '#preview button{width:44px;margin:0;padding:0;border:0;background:none;color:var(--text);font-size:32px}' +
+    '#preview button:disabled{visibility:hidden}' +
+    '#graphs canvas{height:160px;border:6px solid #333;border-radius:' + (page.data.watch.round ? '50%' : '16px') + ';vertical-align:top}' +
     '#sure{border:2px solid var(--bad);border-radius:6px;padding:12px}' +
     '#delete,.bad{color:var(--bad);border-color:var(--bad);background:none}' +
     '.day,.spend{display:flex;align-items:center;width:100%;min-height:52px;margin:0;padding:8px 0;border:0;' +
